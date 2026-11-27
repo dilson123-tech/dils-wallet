@@ -150,11 +150,11 @@ jobs:
 
         run: |
 
-          echo ">> /api/v1/transactions/balance"
+          echo ">> /api/v1/pix/balance"
 
           curl -fsS -H "Authorization: Bearer ${BEARER_TOKEN}" \
 
-            "${SMOKE_BASE_URL}/api/v1/transactions/balance" | jq .
+            "${SMOKE_BASE_URL}/api/v1/pix/balance" | jq .
 
   lint:
     name: lint

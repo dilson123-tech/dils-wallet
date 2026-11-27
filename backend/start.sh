@@ -26,4 +26,4 @@ echo "[BOOT] init_db (fail-fast)..."
 python -m app.utils.init_db
 
 echo "[BOOT] starting uvicorn app.main:app ..."
-exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT}" --log-level debug --access-log
+exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT}" --log-level info --access-log

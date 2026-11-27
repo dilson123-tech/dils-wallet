@@ -107,3 +107,71 @@ def test_router_mounted_but_internal_guard_still_required():
     result = _run_probe({"ALLOW_DEV_SEED": "1"}, run_defense_probe=True)
     assert result["has_dev_seed_ping"] is True
     assert result["admin_reset_passwd_status"] == 404
+
+
+@pytest.mark.parametrize(
+    "configured, supplied, expected_status",
+    [
+        ("", None, 404),
+        ("teste-token", None, 403),
+        ("teste-token", "incorreto", 403),
+        ("teste-token", "teste-token", None),
+        ("segredo-ç", "segredo-ç", None),
+        ("segredo-ç", "segredo-á", 403),
+    ],
+)
+def test_seed_token_comparison(monkeypatch, configured, supplied, expected_status):
+    from fastapi import HTTPException
+    from app.routers.dev_seed import _check_seed_token
+
+    monkeypatch.setenv("ADMIN_SEED_TOKEN", configured)
+
+    if expected_status is None:
+        _check_seed_token(supplied)
+    else:
+        with pytest.raises(HTTPException) as exc:
+            _check_seed_token(supplied)
+        assert exc.value.status_code == expected_status
+
+
+@pytest.mark.parametrize(
+    "configured, supplied, expected_status",
+    [
+        ("", "", 404),
+        ("teste-token", "", 401),
+        ("teste-token", "incorreto", 401),
+        ("teste-token", "teste-token", 400),
+        ("segredo-ç", "segredo-ç", 400),
+        ("segredo-ç", "segredo-á", 401),
+    ],
+)
+def test_admin_reset_token_comparison(
+    monkeypatch, configured, supplied, expected_status
+):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from app.routers.dev_seed import admin_reset_passwd
+
+    monkeypatch.setenv("ALLOW_DEV_SEED", "1")
+
+    for key in (
+        "ADMIN_SEED_TOKEN", "admin_seed_token",
+        "AUREA_DEV_SECRET", "aurea_dev_secret",
+        "ADMIN_TEMP_PASSWORD", "admin_temp_password",
+        "adm_temp_password", "ADM_TEMP_PASSWORD",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    monkeypatch.setenv("ADMIN_SEED_TOKEN", configured)
+
+    request = SimpleNamespace(
+        headers={"X-Admin-Seed-Token": supplied}
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        admin_reset_passwd(request)
+
+    assert exc.value.status_code == expected_status
+
+    if expected_status == 400:
+        assert exc.value.detail == "ADMIN_TEMP_PASSWORD missing"
