@@ -1259,3 +1259,488 @@ migrações, reativação de workflows ou chamadas ao
 Asaas de produção.
 
 Todas as travas anteriores permanecem vigentes.
+
+## 20. Consolidação AG-11 e AG-12 — 28/11/2026
+
+Esta seção atualiza o estado operacional da seção 19.
+Todas as decisões estratégicas e travas anteriores
+permanecem vigentes.
+
+### 20.1. AG-11 — Dependência técnica e comercial Asaas
+
+AG-11.1 parcialmente concluída.
+
+A documentação consultada indica paginação por limit,
+offset, hasMore, totalCount e externalReference.
+
+Permanecem pendentes de confirmação formal:
+
+- Tratamento de clientes excluídos.
+- Comportamento da consulta por externalReference.
+- Estabilidade da paginação e ordenação.
+- Garantias necessárias à reconciliação segura.
+
+Solicitação técnica e comercial enviada ao Asaas.
+
+Assunto:
+Áurea Gold — Solicitação de retorno técnico e comercial BaaS
+
+Destinatário: integracoes@asaas.com.br
+Cópia: contato@asaas.com.br
+Identificador Gmail: 1a21581a870c780e
+
+Retorno formal ainda não confirmado.
+
+AG-11.2 e AG-11.3 permanecem bloqueadas.
+
+O proprietário autorizou antecipar AG-12 enquanto
+aguarda o parceiro comercial.
+
+Caso o Asaas não atenda aos requisitos, avaliar
+alternativas comerciais mediante autorização específica.
+
+Nenhuma substituição de parceiro está autorizada.
+
+### 20.2. AG-12 — Precisão monetária
+
+AG-12.1: levantamento concluído.
+
+Evidências:
+
+- money.py contém to_money com Decimal e ROUND_HALF_UP.
+- Transaction.valor utiliza DOUBLE_PRECISION na baseline.
+- Account.balance utiliza Float na baseline.
+- pix_service.py convertia valor monetário para float.
+- PixLedger.amount já utiliza Numeric(14,2).
+- Ledger permanece como referência de saldo.
+- Não substituir a arquitetura financeira existente.
+
+Worktree dedicado:
+
+~/dils-wallet-wt/money-numeric-persistence
+
+Branch: feat/money-numeric-persistence
+
+Baseline:
+5ea1001876ff5760297b6e23e7440219da15ec28
+
+AG-12.2 implementada localmente:
+
+- Transaction.valor convertido para Numeric(14,2).
+- Account.balance convertido para Numeric(14,2).
+- Removida conversão float na persistência do Pix.
+- Preservados ledger, idempotência e contratos externos.
+- Criada migração a7c4e2b91d35.
+- Criados testes de precisão monetária.
+
+A migração possui validações prévias de valores,
+bloqueio de tabela e rejeição de dados incompatíveis.
+
+Não arredondar silenciosamente valores históricos.
+
+Downgrade para float não garante precisão exata.
+
+A migração não foi executada em banco existente
+ou ambiente de produção.
+
+AG-12.2.1:
+
+Corrigida dependência estrutural de teste Alembic
+em test_refresh_reuse_detection.py, utilizando
+revisão explícita 77ac52cd2468.
+
+Regressão anterior à correção de isolamento:
+
+1080 aprovados, 3 ignorados, zero falhas.
+
+### 20.3. Revisão independente e isolamento PostgreSQL
+
+AG-12.3:
+
+Codex bloqueou a publicação devido à insuficiência
+das proteções dos testes PostgreSQL.
+
+A implementação monetária foi considerada adequada
+com ressalvas, mas o isolamento precisava ser corrigido.
+
+AG-12.3.1:
+
+Correção autorizada exclusivamente em:
+
+backend/tests/test_money_precision_persistence.py
+
+Claude Code iniciou a missão, mas atingiu limite
+semanal antes de concluir a implementação.
+
+O proprietário autorizou transferência da execução
+para Codex.
+
+Codex implementou:
+
+- Autorização explícita para PostgreSQL descartável.
+- Validação da identidade efetiva do banco.
+- Schema exclusivo por execução.
+- Marcador de propriedade do schema.
+- Validação de conexões utilizadas.
+- Proteção contra operações destrutivas em public.
+- Limpeza restrita aos recursos pertencentes ao teste.
+- Testes negativos e preservação de sentinela.
+
+Resultado específico: 35 testes aprovados.
+
+Preservação das tabelas public e sentinela verificada
+pelo executor.
+
+Container descartável removido.
+
+O PostgreSQL do Guardião foi preservado.
+
+A regressão geral inicialmente não terminou no Codex.
+
+Posteriormente, o proprietário executou regressão
+isolada, com ambiente limpo, SQLite temporário,
+credenciais fictícias e rede isolada por unshare.
+
+Resultado:
+
+- 1060 aprovados.
+- 31 ignorados.
+- 52 avisos.
+- Zero falhas.
+- Duração: 143,02 segundos.
+
+Os testes PostgreSQL específicos foram validados
+separadamente pelo executor.
+
+Não somar resultados sobrepostos como se fossem
+testes independentes.
+
+Ambiente local Python 3.12.3 e pytest 9.0.2,
+diferente do ambiente oficial CI.
+
+AG-12.3.2 permanece pendente:
+
+Revisão independente da correção de isolamento,
+preferencialmente pelo Claude Code, após retorno
+da cota previsto para 30/11/2026 às 02h00,
+horário de Brasília.
+
+O Codex executor não deve aprovar independentemente
+a própria implementação.
+
+AG-12.4 permanece bloqueada.
+
+Nenhum commit, push, PR ou merge da implementação
+monetária foi autorizado.
+
+Ressalva adicional:
+
+A migração possui comportamento no-op em bancos
+não PostgreSQL, podendo avançar a revisão sem
+alteração física correspondente.
+
+Essa limitação deve permanecer explícita na revisão.
+
+### 20.4. Patrimônio monetário local
+
+Preservar os seis arquivos da implementação:
+
+- backend/app/models/transaction.py
+- backend/app/models/account.py
+- backend/app/services/pix_service.py
+- backend/migrations/versions/a7c4e2b91d35_money_numeric_transactions_accounts.py
+- backend/tests/test_money_precision_persistence.py
+- backend/tests/test_refresh_reuse_detection.py
+
+Último estado observado:
+
+Quatro arquivos modificados e dois não rastreados.
+
+Conferir estado Git antes de retomar.
+
+Não descartar, sobrescrever, reaplicar ou publicar
+automaticamente essas alterações.
+
+### 20.5. AG-12.5 — Saneamento técnico
+
+AG-12.5.1: levantamento concluído.
+
+Cinco pendências avaliadas:
+
+1. Endpoint incorreto no smoke CI.
+2. Logging debug na inicialização.
+3. Comparação insegura de token administrativo.
+4. Dependências e vulnerabilidades.
+5. Indicadores financeiros com multiplicadores artificiais.
+
+Quatro problemas confirmados.
+
+A situação atual das vulnerabilidades específicas
+permanece inconclusiva.
+
+Estimativa preliminar do conjunto: 4,25 a 9,5 horas.
+
+Worktree dedicado:
+
+~/dils-wallet-wt/technical-hardening
+
+Branch: fix/technical-hardening
+
+Baseline:
+5ea1001876ff5760297b6e23e7440219da15ec28
+
+AG-12.5.2 concluída:
+
+backend/start.sh
+
+Alterado log-level debug para info.
+Validação bash -n aprovada.
+
+AG-12.5.3 concluída:
+
+backend/app/routers/dev_seed.py
+
+Comparações de tokens utilizando secrets.compare_digest
+com codificação UTF-8.
+
+Preservados contratos, aliases, controles de acesso
+e códigos HTTP.
+
+Doze testes adicionados ao arquivo existente:
+
+backend/tests/test_dev_seed_router_gate.py
+
+Resultado específico: 25 aprovados.
+
+AG-12.5.4 concluída:
+
+.github/workflows/ci.yml
+
+Endpoint inexistente /api/v1/transactions/balance
+substituído por /api/v1/pix/balance.
+
+Preservada a exigência explícita:
+
+PROD_SMOKE_ENABLED == 'true'
+
+Validação direcionada: 23 aprovados, 1 ignorado.
+
+Nenhuma credencial real utilizada.
+
+### 20.6. Evidências e publicação AG-12.5
+
+Regressão local isolada:
+
+- 1048 aprovados.
+- 20 ignorados.
+- 52 avisos.
+- Zero falhas.
+- Duração: 146,54 segundos.
+
+AG-12.5.7:
+
+Revisão independente Codex: APROVADO.
+
+Quatro arquivos autorizados.
+73 inserções e 5 exclusões.
+
+Ressalva preexistente identificada:
+
+backend/app/routers/dev_seed.py:102
+
+Exposição de str(e) em resposta HTTP 500.
+
+Fora do escopo autorizado.
+Registrar como pendência, sem alteração automática.
+
+AG-12.5.8:
+
+Commit local:
+
+84d585a94d205f314ae39435ab9d2c0f3aadeb7a
+
+fix: harden seed token checks, startup logging and CI balance endpoint
+
+Hook TypeScript inicialmente bloqueado por ausência
+das dependências locais.
+
+npm ci autorizado e executado.
+
+TypeScript noEmit aprovado.
+
+AG-12.5.9:
+
+Push autorizado da branch fix/technical-hardening.
+
+AG-12.5.10:
+
+PR #326 criado.
+
+https://github.com/dilson123-tech/dils-wallet/pull/326
+
+Checks:
+
+16 aprovados, 2 ignorados, zero falhas.
+
+AG-12.5.11:
+
+Squash merge autorizado e concluído.
+
+Data: 28/11/2026.
+Horário: 12h55min56s, Brasília.
+
+Novo commit oficial main:
+
+9327274c596c28aedfde7384c4a5892f9410e8c9
+
+AG-12.5.12:
+
+CI pós-merge 46162441374 concluído com sucesso.
+
+Jobs:
+
+- client-build: success.
+- backend-tests: success.
+- backend-build: success.
+- lint: success.
+- smoke-prod: skipped.
+
+Execuções adicionais do Dependabot ainda não
+reconferidas após conclusão do CI principal.
+
+As três correções estão oficialmente integradas.
+
+Integração Git não equivale a deploy de produção.
+
+### 20.7. Travas operacionais e financeiras
+
+Últimas verificações anteriores ao merge:
+
+GHCR — workflow 187617251: disabled_manually.
+health-prod — workflow 191964509: disabled_manually.
+Smoke Prod — workflow 194655143: disabled_manually.
+
+Variável PROD_SMOKE_ENABLED ausente na listagem
+de variáveis do repositório.
+
+Railway backend e frontend:
+
+Auto Deploy desabilitado nas últimas verificações
+visuais de 28/11/2026.
+
+Não presumir que todos os mecanismos de publicação
+estejam desabilitados.
+
+Não afirmar estado efetivo das flags de produção
+sem verificação especificamente autorizada.
+
+REAL_MONEY_ENABLED=false permanece requisito.
+
+Continuam proibidos sem autorização específica:
+
+- Deploy e reativação de workflows.
+- Ativação financeira.
+- Dinheiro real.
+- Alterações de credenciais.
+- Chamadas ao Asaas de produção.
+- Migração de banco existente.
+- Operações financeiras reais.
+
+### 20.8. Árvore mestre vigente
+
+AG-01 a AG-07: concluídas conforme histórico.
+
+AG-08: concluída com ressalvas.
+AG-09: consolidação documental concluída.
+AG-10: reconciliação estratégica concluída.
+
+AG-11: aguardando Asaas.
+  AG-11.1: confirmação documental parcial.
+  AG-11.2 e AG-11.3: bloqueadas.
+  AG-11.4 a AG-11.6: pendentes.
+
+AG-12: em andamento.
+  AG-12.1: concluída.
+  AG-12.2: implementação local concluída.
+  AG-12.2.1: concluída.
+  AG-12.3: revisão inicial bloqueou publicação.
+  AG-12.3.1: correção e regressão concluídas.
+  AG-12.3.2: revisão independente pendente.
+  AG-12.4: publicação monetária bloqueada.
+  AG-12.5.1: levantamento concluído.
+  AG-12.5.2: integrada.
+  AG-12.5.3: integrada.
+  AG-12.5.4: integrada.
+  AG-12.5.5: dependências pendentes.
+  AG-12.5.6: indicadores financeiros pendentes.
+  AG-12.5.7 a AG-12.5.12: concluídas.
+  AG-12.6: consolidação documental em andamento.
+
+AG-13: integração comercial pendente.
+AG-14: homologação e lançamento pendentes.
+
+Não estabelecer percentual global arbitrário.
+
+Não confundir implementação local, integração Git,
+homologação financeira e lançamento comercial.
+
+### 20.9. Preservação patrimonial e continuidade
+
+Sete worktrees conhecidos após as novas criações:
+
+- ~/dils-wallet
+- ~/aurea-gold-clean
+- ~/dils-wallet-wt/asaas-sandbox-customer
+- ~/dils-wallet-wt/fix-wallet-partner-status
+- ~/dils-wallet-wt/handoff-master
+- ~/dils-wallet-wt/money-numeric-persistence
+- ~/dils-wallet-wt/technical-hardening
+
+Quatro stashes registrados anteriormente.
+
+Revalidar inventário quando necessário.
+
+Preservar alterações locais preexistentes em
+wallet.py, test_wallet_partner_status.py e .railway/.
+
+Não remover branches, stashes ou worktrees.
+
+O Handoff Master permanece na branch documental.
+
+Não criar relatórios paralelos redundantes.
+
+A estratégia da seção 17.1 permanece soberana.
+
+O objetivo continua sendo finalizar o produto,
+reaproveitando tudo que já foi construído.
+
+### 20.10. Próximas missões
+
+Prioridades disponíveis mediante autorização:
+
+AG-12.5.5:
+Verificar dependências e vulnerabilidades reais.
+Não atualizar indiscriminadamente dependências.
+Estimativa preliminar: 1 a 3 horas.
+
+AG-12.5.6:
+Substituir indicadores financeiros artificiais
+por dados comprovados ou indisponibilidade explícita.
+Preservar interface e funcionalidades existentes.
+Estimativa preliminar: 2 a 4 horas.
+
+AG-12.3.2:
+Revisão independente da precisão monetária
+e isolamento PostgreSQL após retorno do Claude Code.
+
+AG-12.4:
+Somente após aprovação independente e autorização.
+
+AG-11:
+Retomar após esclarecimentos técnicos e comerciais
+suficientes do Asaas.
+
+Não repetir auditorias ou implementações concluídas.
+
+Nenhuma missão operacional futura está automaticamente
+autorizada por esta atualização documental.
