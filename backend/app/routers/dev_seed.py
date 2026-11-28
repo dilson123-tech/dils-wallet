@@ -29,7 +29,7 @@ def _check_seed_token(x_admin_seed_token: str | None) -> None:
     # Se não configurou token, o endpoint "não existe"
     if not token:
         raise HTTPException(status_code=404, detail="Not Found")
-    if not x_admin_seed_token or not secrets.compare_digest(x_admin_seed_token, token):
+    if not x_admin_seed_token or not secrets.compare_digest(x_admin_seed_token.encode("utf-8"), token.encode("utf-8")):
         raise HTTPException(status_code=403, detail="Forbidden")
 
 @router.get("/ping")
@@ -176,7 +176,7 @@ def admin_reset_passwd(request: Request):
         raise HTTPException(status_code=404, detail="Not Found")
 
     got = (request.headers.get("X-Admin-Seed-Token") or "").strip()
-    if got != expected:
+    if not secrets.compare_digest(got.encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     new_pass = _env_pick("ADMIN_TEMP_PASSWORD", "admin_temp_password", "adm_temp_password", "ADM_TEMP_PASSWORD")
