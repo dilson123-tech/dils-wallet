@@ -1744,3 +1744,258 @@ Não repetir auditorias ou implementações concluídas.
 
 Nenhuma missão operacional futura está automaticamente
 autorizada por esta atualização documental.
+
+## 21. Consolidação AG-12.5.5 — 30/11/2026
+
+### 21.1. Diretriz estratégica
+
+A estratégia permanente da seção 17.1 permanece soberana.
+
+Preservar arquitetura, funcionalidades, metodologia,
+investimentos realizados e decisões anteriores.
+
+Priorizar a conclusão comercial do produto.
+
+Não repetir auditorias ou implementações concluídas
+sem evidência objetiva de necessidade.
+
+### 21.2. Auditoria de dependências
+
+AG-12.5.5 concluída oficialmente.
+
+Arquivo alterado:
+
+.github/workflows/pip-audit.yml
+
+Removidas exclusivamente as exceções:
+
+- CVE-2024-23342
+- PYSEC-2025-183
+
+Duas auditorias locais sem essas exceções retornaram:
+
+No known vulnerabilities found.
+
+Nenhuma versão de dependência foi alterada.
+
+Preservados os gatilhos, permissões e escopo
+do workflow existente.
+
+A auditoria cobre as dependências declaradas
+em backend/constraints-prod.txt.
+
+Não constitui certificação integral do ambiente
+efetivo de produção ou de todas as dependências transitivas.
+
+Permanece a recomendação de hashes para os pacotes,
+sem autorização para ampliar o escopo desta missão.
+
+### 21.3. Revisão independente e publicação
+
+Revisor independente: Codex.
+
+Veredito: APROVADO.
+
+Branch:
+fix/pip-audit-obsolete-exceptions
+
+Commit da implementação:
+a1fffcdee5b7c862fbd11d3e8c2853a77046d6c7
+
+Título:
+fix(ci): remove obsolete pip-audit vulnerability exceptions
+
+Alteração: um arquivo, uma inserção e uma remoção.
+
+TypeScript e pre-commit aprovados.
+
+PR oficial: #327.
+
+Validação pré-merge:
+
+- 15 verificações aprovadas.
+- 2 verificações ignoradas.
+- Zero falhas.
+- Zero verificações pendentes.
+
+Merge squash autorizado pelo proprietário.
+
+Data: 30/11/2026.
+Horário: 09:47:03 BRT.
+
+Commit oficial da main:
+157dff9ce648de6e1de99f4c979f324264a9e294
+
+### 21.4. Validação pós-merge
+
+CI oficial: 46421954414.
+
+Resultado: SUCCESS.
+
+Jobs:
+
+- backend-tests: SUCCESS.
+- backend-build: SUCCESS.
+- client-build: SUCCESS.
+- lint: SUCCESS.
+- smoke-prod: SKIPPED.
+
+Workflow pip-audit: SUCCESS, em 23 segundos.
+
+Quatro execuções Dependabot observadas: SUCCESS.
+
+AG-12.5.5 encerrada com evidências de integração
+e validação remota.
+
+### 21.5. Árvore mestre atualizada
+
+AG-01 a AG-07: concluídas.
+
+AG-08: concluída com ressalvas registradas.
+AG-09: consolidada documentalmente.
+AG-10: reconciliação estratégica concluída.
+
+AG-11: aguardando esclarecimentos do Asaas.
+  AG-11.1: verificação documental parcial.
+  AG-11.2: bloqueada.
+  AG-11.3: bloqueada.
+  AG-11.4 a AG-11.6: pendentes.
+
+AG-12: em andamento.
+  AG-12.1: concluída.
+  AG-12.2: implementação concluída.
+  AG-12.2.1: concluída.
+  AG-12.3: revisão inicial bloqueada.
+  AG-12.3.1: correção e regressão concluídas.
+  AG-12.3.2: revisão independente pendente.
+  AG-12.4: publicação monetária bloqueada.
+  AG-12.5: saneamento técnico.
+    AG-12.5.1: levantamento concluído.
+    AG-12.5.2: concluída e integrada.
+    AG-12.5.3: concluída e integrada.
+    AG-12.5.4: concluída e integrada.
+    AG-12.5.5: concluída e integrada.
+    AG-12.5.6: indicadores financeiros pendentes.
+  AG-12.6: checkpoint documental publicado.
+  AG-12.7: checkpoint documental em execução.
+
+AG-13: pendente.
+AG-14: pendente.
+
+Saneamento técnico: quatro de cinco entregas integradas.
+
+Progresso específico: 80%.
+
+Esse percentual não representa o progresso global
+do produto nem sua prontidão comercial.
+
+### 21.6. Preservação patrimonial
+
+Oito worktrees conhecidos:
+
+- ~/dils-wallet
+- ~/aurea-gold-clean
+- ~/dils-wallet-wt/asaas-sandbox-customer
+- ~/dils-wallet-wt/fix-wallet-partner-status
+- ~/dils-wallet-wt/handoff-master
+- ~/dils-wallet-wt/money-numeric-persistence
+- ~/dils-wallet-wt/technical-hardening
+- ~/dils-wallet-wt/pip-audit-hardening
+
+Preservar os quatro stashes anteriormente registrados.
+
+Preservar alterações locais preexistentes.
+
+A implementação monetária permanece no worktree
+money-numeric-persistence, sem publicação autorizada.
+
+Sua baseline é anterior aos PRs #326 e #327.
+
+Qualquer sincronização futura exige avaliação
+das diferenças e autorização específica.
+
+Não remover branches, worktrees ou stashes.
+
+### 21.7. Travas operacionais
+
+Permanecem obrigatórias todas as travas anteriores.
+
+REAL_MONEY_ENABLED deve permanecer false.
+
+Nenhuma ativação financeira autorizada.
+
+GHCR, health-prod e Smoke Prod estavam desabilitados
+manualmente na última verificação pré-merge.
+
+PROD_SMOKE_ENABLED ausente na última verificação.
+
+Auto Deploy dos serviços Railway desabilitado
+na última verificação visual de 30/11/2026.
+
+Smoke de produção ignorado no CI pós-merge.
+
+Essas evidências não comprovam o estado efetivo
+de todas as variáveis ou mecanismos de produção.
+
+Não acessar credenciais reais.
+
+Não executar migrations em bancos existentes.
+
+Não autorizar deploy, dinheiro real ou reativação
+de workflows por consequência desta entrega.
+
+### 21.8. Próxima prioridade estratégica
+
+AG-12.3.2: revisão independente da precisão monetária.
+
+Executor da correção AG-12.3.1: Codex.
+
+Revisor independente previsto: Claude Code.
+
+Disponibilidade do Claude Code ainda não confirmada.
+
+Evidências anteriores preservadas:
+
+- 35 testes específicos aprovados.
+- 1060 testes aprovados na regressão isolada.
+- 31 testes ignorados na regressão isolada.
+- Zero falhas na regressão isolada.
+
+Não somar resultados de suítes sobrepostas.
+
+Revisar especialmente:
+
+- Isolamento PostgreSQL.
+- Autorização explícita do ambiente de testes.
+- Validação da identidade efetiva do banco.
+- Propriedade e isolamento do schema.
+- Proteção de tabelas preexistentes.
+- Segurança da limpeza dos recursos.
+- Precisão monetária e integridade da migration.
+
+Preservar ressalvas anteriores sobre migration,
+downgrade e ambientes não PostgreSQL.
+
+AG-12.4 somente após aprovação independente
+e autorização expressa do proprietário.
+
+AG-12.5.6 permanece pendente, com estimativa
+preliminar anterior de 2 a 4 horas.
+
+Preservar a pendência preexistente de sanitização
+de erros em dev_seed.py, fora do escopo concluído.
+
+AG-11 permanece dependente de esclarecimentos
+técnicos e comerciais suficientes do Asaas.
+
+Nenhuma resposta do Asaas foi confirmada
+neste checkpoint.
+
+Não substituir parceiro financeiro sem decisão
+expressa do proprietário.
+
+Nenhuma missão operacional futura está
+automaticamente autorizada por este documento.
+
+O objetivo permanece finalizar o produto,
+preservando tudo que já foi construído.
