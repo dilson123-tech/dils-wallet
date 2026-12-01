@@ -496,7 +496,7 @@ def test_p_migration_upgrade_and_downgrade(tmp_path):
     assert fks[0]["referred_columns"] == ["id"]
     assert (fks[0].get("options") or {}).get("ondelete") == "CASCADE"
 
-    alembic("downgrade", "-1")
+    alembic("downgrade", "77ac52cd2468")
     tables, _, _ = inspect()
     assert "refresh_token_retired_hashes" not in tables
     assert "refresh_tokens" in tables

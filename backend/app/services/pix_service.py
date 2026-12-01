@@ -289,7 +289,7 @@ def send_pix(
     tx = Transaction(
         user_id=user_id,
         tipo="saida",
-        valor=float(valor),  # coluna no Postgres é double precision
+        valor=valor,
         referencia=chave_pix,
     )
 

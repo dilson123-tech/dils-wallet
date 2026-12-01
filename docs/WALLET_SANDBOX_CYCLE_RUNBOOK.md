@@ -324,3 +324,164 @@ Antes de qualquer dinheiro real:
 7. liberar Pix real somente após homologação e revisão de segurança.
 
 Não avançar para dinheiro real sem parceiro financeiro homologado.
+
+## 11. Migração e segurança da persistência monetária
+
+### 11.1. Escopo
+
+Revisão Alembic: a7c4e2b91d35.
+Revisão anterior: e3b7d1f04a92.
+
+Conversão das colunas monetárias:
+
+- transactions.valor: DOUBLE PRECISION para NUMERIC(14,2).
+- accounts.balance: Float para NUMERIC(14,2), quando
+  a tabela accounts estiver presente.
+
+Preservar ledger, idempotência, contratos públicos
+e regras monetárias existentes.
+
+A publicação do código no GitHub não autoriza
+a execução operacional desta migration.
+
+### 11.2. Pré-condições obrigatórias
+
+Antes de qualquer execução operacional:
+
+1. Obter autorização humana específica.
+2. Confirmar a identidade do servidor e do banco.
+3. Confirmar PostgreSQL 12 ou superior.
+4. Conferir a revisão Alembic efetivamente instalada.
+5. Avaliar eventuais divergências entre schema e revisão.
+6. Realizar backup consistente com pg_dump.
+7. Validar a capacidade de restauração do backup.
+8. Definir janela de manutenção.
+9. Suspender escritas concorrentes nas tabelas afetadas.
+10. Confirmar a manutenção das travas financeiras.
+
+Não executar em bancos não PostgreSQL.
+
+Não utilizar alembic stamp para contornar divergências
+sem análise técnica e autorização específica.
+
+### 11.3. Validação dos valores históricos
+
+A migration deve rejeitar:
+
+- NaN e Infinity.
+- Valores fora dos limites de NUMERIC(14,2).
+- Valores históricos incompatíveis com duas casas decimais.
+
+Não arredondar silenciosamente valores históricos.
+
+A validação ocorre sob bloqueio das tabelas afetadas,
+antes da conversão das colunas.
+
+O lock_timeout previsto é de 10 segundos.
+
+Em caso de incompatibilidade, timeout ou divergência,
+interromper a operação e preservar os dados.
+
+Não corrigir valores históricos automaticamente.
+
+### 11.4. Ordem obrigatória de disponibilização
+
+A sequência operacional futura deverá ser:
+
+1. Autorizar a janela de manutenção.
+2. Confirmar as pré-condições.
+3. Realizar e validar o backup.
+4. Suspender as escritas afetadas.
+5. Executar a migration autorizada.
+6. Validar schema, valores e integridade monetária.
+7. Disponibilizar o código compatível.
+8. Validar os contratos e fluxos autorizados.
+9. Encerrar a janela de manutenção após aprovação.
+
+A migration deve preceder a disponibilização
+do novo código.
+
+A compatibilidade temporária com colunas float8
+foi testada em PostgreSQL descartável.
+
+Essa compatibilidade não substitui a ordem
+operacional obrigatória.
+
+Não automatizar a migration no start.sh ou init_db.
+
+### 11.5. Recuperação e rollback
+
+Se a migration falhar antes da conclusão:
+
+- Confirmar o rollback transacional.
+- Conferir a revisão Alembic.
+- Conferir o schema e a integridade dos dados.
+- Manter suspensa a disponibilização do novo código.
+- Reportar a causa antes de nova tentativa.
+
+Se a migration já tiver sido concluída:
+
+- Não executar downgrade automaticamente.
+- Avaliar a recuperação com base no estado efetivo.
+- Considerar as transações posteriores ao backup.
+- Obter autorização específica para recuperação.
+
+O downgrade para DOUBLE PRECISION pode causar
+perda de precisão monetária.
+
+A restauração de backup também exige autorização
+específica e avaliação dos dados posteriores.
+
+### 11.6. Evidências de validação
+
+AG-12.3.2:
+Revisão independente pelo Claude Code.
+APROVADO COM RESSALVAS.
+
+AG-12.4.4:
+Validação funcional pós-sincronização.
+APROVADO COM RESSALVAS.
+
+Baseline validada:
+157dff9ce648de6e1de99f4c979f324264a9e294.
+
+Ambiente PostgreSQL descartável: 16.12.
+
+Resultados:
+
+- 35 testes monetários aprovados.
+- 6 cenários negativos de isolamento rejeitados.
+- Nenhum DDL ou DML emitido nos cenários negativos.
+- Compatibilidade temporária com float8 validada.
+- Idempotência e contratos monetários preservados.
+- Regressão isolada: 1072 aprovados, 31 skips,
+  zero falhas.
+- Suíte Asaas em container dedicado: 39 aprovados.
+- Sentinelas preservadas.
+- Dois containers descartáveis removidos.
+- Seis arquivos monetários preservados byte a byte.
+
+Não somar resultados de suítes sobrepostas.
+
+Os resultados não certificam o banco efetivo
+de produção.
+
+### 11.7. Travas permanentes
+
+REAL_MONEY_ENABLED deve permanecer false.
+
+Nenhuma autorização para:
+
+- Migration operacional.
+- Deploy.
+- Acesso a bancos existentes.
+- Alteração de credenciais ou flags.
+- Ativação de dinheiro real.
+- Reativação de workflows de produção.
+- Chamadas financeiras ao Asaas.
+
+Cada operação futura exige autorização específica.
+
+A integração da implementação monetária na main
+não constitui autorização para disponibilização
+operacional ou financeira.
