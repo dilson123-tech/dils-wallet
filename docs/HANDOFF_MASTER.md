@@ -1999,3 +1999,463 @@ automaticamente autorizada por este documento.
 
 O objetivo permanece finalizar o produto,
 preservando tudo que já foi construído.
+
+## 22. Conclusão da persistência monetária — AG-12.8
+
+Data de referência: 30/11/2026.
+Horário de referência: Brasília.
+
+Esta seção atualiza o estado operacional das
+seções 20 e 21, preservando integralmente a
+estratégia permanente definida na seção 17.1.
+
+### 22.1. Revisão independente AG-12.3.2
+
+Executor da correção anterior: Codex.
+Revisor independente: Claude Code.
+
+Veredito: APROVADO COM RESSALVAS.
+
+Nenhum bloqueador crítico ou alto identificado.
+
+Aprovados:
+
+- Precisão monetária.
+- Isolamento PostgreSQL.
+- Validação da identidade efetiva do banco.
+- Schema exclusivo e marcado.
+- Proteção de tabelas preexistentes.
+- Limpeza restrita aos recursos autorizados.
+- Preservação da arquitetura existente.
+
+Ressalvas:
+
+- Migration antes do deploy.
+- PostgreSQL 12 ou superior.
+- Downgrade com possível perda de precisão.
+- Migration não operacional em bancos não PostgreSQL.
+- Necessidade de backup e janela de manutenção.
+- Validação complementar em PostgreSQL descartável.
+
+Tempo indicado pelo agente: 2min55s.
+Não contabilizar automaticamente como jornada humana.
+
+### 22.2. Sincronização AG-12.4.1 a AG-12.4.3
+
+Worktree:
+~/dils-wallet-wt/money-numeric-persistence
+
+Branch:
+feat/money-numeric-persistence
+
+Baseline anterior:
+5ea1001876ff5760297b6e23e7440219da15ec28
+
+Baseline sincronizada:
+157dff9ce648de6e1de99f4c979f324264a9e294
+
+As alterações provenientes dos PRs 326 e 327
+não apresentaram sobreposição com os seis
+arquivos monetários.
+
+HEAD e origin/main foram confirmados na
+baseline sincronizada.
+
+O comando merge --ff-only informou que a branch
+já estava atualizada. A causa dessa transição
+não foi determinada, mas os hashes finais
+foram conferidos.
+
+Validação estática aprovada.
+
+### 22.3. Validação funcional AG-12.4.4
+
+Executor: Claude Code.
+
+Veredito: APROVADO COM RESSALVAS.
+
+Ambiente descartável PostgreSQL 16.12.
+Python 3.12.3.
+pytest 9.0.2.
+
+Bloco A:
+
+- 35 testes monetários aprovados.
+- Zero skips.
+- Sentinelas preservadas.
+- Nenhum schema residual.
+
+Bloco B:
+
+- Seis cenários negativos em PostgreSQL real.
+- Todos rejeitados.
+- Zero DDL ou DML emitido nos cenários negativos.
+- Identidade, schema e marcadores protegidos.
+
+Bloco C:
+
+- Compatibilidade temporária com float8 validada.
+- Leitura monetária via ORM em Decimal.
+- Escrita e leitura PIX e Wallet preservadas.
+- Replay idempotente preservado.
+- Conflito de chave com valor divergente preservado.
+- Contratos públicos preservados.
+
+A compatibilidade temporária não substitui
+a migration antes do deploy.
+
+Bloco D:
+
+- 1072 testes aprovados.
+- 31 skips.
+- Zero falhas.
+- 52 warnings.
+- Duração da regressão: 164,22 segundos.
+
+Execuções PostgreSQL complementares:
+
+- 70 testes aprovados na execução inicial.
+- 11 erros decorrentes da recusa do guard Asaas
+  em cluster contendo tabelas sentinelas.
+- Nenhuma proteção foi enfraquecida.
+- Suíte Asaas executada em segundo container
+  dedicado e limpo: 39 testes aprovados.
+
+Não somar resultados de suítes sobrepostas.
+
+Os 31 skips da regressão incluem testes
+PostgreSQL e dois testes smoke dependentes
+de ambiente ou rede.
+
+As suítes PostgreSQL foram verificadas
+separadamente conforme relatório do agente.
+
+Dois containers descartáveis foram removidos.
+Sentinelas preservadas antes da remoção.
+Container do Guardião preservado.
+
+Os seis arquivos monetários permaneceram
+byte a byte iguais durante a validação.
+
+Tempo decorrido reportado pelo agente:
+870 segundos, equivalentes a 14min30s.
+
+Tempo indicado pela interface: 15min06s.
+
+Não somar essas duas medições.
+Não confundir tempo de agente com jornada humana.
+
+### 22.4. Defeitos preexistentes e ressalvas
+
+Durante a validação foi identificado TypeError
+em ia_pix_insight, ai_chat.py:705, relacionado
+à comparação de datetime naive com aware.
+
+O agente reproduziu o defeito na origin/main.
+
+Não constitui regressão monetária identificada.
+Registrar para tratamento separado.
+
+O summary de IA pode retornar inteiro zero
+quando não existem recebimentos.
+Comportamento preexistente de baixa prioridade.
+
+Preservar também a pendência de sanitização
+de erros em dev_seed.py, registrada anteriormente.
+
+Nenhuma dessas correções foi autorizada
+como consequência desta missão.
+
+### 22.5. Runbook operacional AG-12.4.5
+
+Documento existente atualizado:
+
+docs/WALLET_SANDBOX_CYCLE_RUNBOOK.md
+
+Seção 11 acrescentada, com 161 linhas.
+
+Foram registradas:
+
+- Pré-condições da migration.
+- PostgreSQL 12 ou superior.
+- Identidade efetiva do banco.
+- Conferência da revisão Alembic.
+- Backup e validação de restauração.
+- Janela de manutenção.
+- Suspensão das escritas afetadas.
+- Rejeição de valores históricos incompatíveis.
+- Lock timeout de 10 segundos.
+- Migration antes do deploy.
+- Recuperação e rollback.
+- Risco de perda de precisão no downgrade.
+- Evidências técnicas e travas permanentes.
+
+Migration:
+
+a7c4e2b91d35
+
+Revisão anterior:
+
+e3b7d1f04a92
+
+Nenhuma migration operacional executada.
+
+### 22.6. Commit e publicação AG-12.4.6 a AG-12.4.9
+
+Commit da branch:
+
+57e0585a6bdf05e1b378dc0ab3aff91c52e16908
+
+Mensagem:
+
+fix: enforce decimal monetary persistence and safe migration
+
+Sete arquivos:
+
+- backend/app/models/account.py
+- backend/app/models/transaction.py
+- backend/app/services/pix_service.py
+- backend/tests/test_refresh_reuse_detection.py
+- backend/migrations/versions/a7c4e2b91d35_money_numeric_transactions_accounts.py
+- backend/tests/test_money_precision_persistence.py
+- docs/WALLET_SANDBOX_CYCLE_RUNBOOK.md
+
+891 inserções e 7 exclusões.
+
+O primeiro commit foi bloqueado pelo hook
+TypeScript devido à ausência do executável
+local no worktree.
+
+Instalação autorizada via npm ci:
+418 pacotes em 5 segundos.
+
+TypeScript --noEmit aprovado.
+Pre-commit aprovado.
+Hook preservado.
+
+Worktree limpo confirmado antes do push.
+
+Push autorizado e concluído para:
+
+origin/feat/money-numeric-persistence
+
+CI da branch:
+
+46550861611
+
+Resultado: SUCCESS.
+
+Backend tests, backend build, client build
+e lint aprovados.
+
+Smoke-prod: SKIPPED.
+
+### 22.7. PR, merge e validação final
+
+Pull Request:
+
+https://github.com/dilson123-tech/dils-wallet/pull/328
+
+Checks:
+
+- 16 aprovados.
+- 2 ignorados.
+- Zero falhas.
+- Zero cancelamentos.
+- Zero pendências.
+
+CodeQL, pip-audit, concorrência PostgreSQL,
+idempotência PIX, backend e frontend aprovados.
+
+Estado pré-merge:
+
+OPEN / CLEAN / MERGEABLE.
+
+Review formal no GitHub não registrado.
+Revisão técnica independente realizada
+externamente pelo Claude Code.
+
+Merge autorizado pelo proprietário,
+condicionado ao hash exato do commit.
+
+Método: squash merge.
+
+Commit resultante na main:
+
+ba4bde5386d6efee9d4efe2717232633506802d8
+
+Data UTC:
+
+2026-12-01T01:54:01Z
+
+Data e horário de Brasília:
+
+30/11/2026, 22:54:01.
+
+PR 328 confirmado como MERGED.
+
+CI pós-merge:
+
+46556951128
+
+Resultado: SUCCESS.
+
+- Backend tests: 1min57s.
+- Backend build: 18s.
+- Client build: 14s.
+- Lint: 4s.
+- Smoke-prod: SKIPPED.
+
+Checks complementares pós-merge apresentaram
+sucesso, incluindo CodeQL, pip-audit e
+concorrência PostgreSQL.
+
+AG-12.4 oficialmente concluída no GitHub,
+com ressalvas operacionais preservadas.
+
+Não significa migration ou deploy em produção.
+
+### 22.8. Travas de publicação e operação
+
+Confirmadas antes do push e do merge:
+
+187617251 - GHCR: disabled_manually.
+191964509 - health-prod: disabled_manually.
+194655143 - Smoke Prod: disabled_manually.
+
+Variáveis do repositório: nenhuma.
+PROD_SMOKE_ENABLED ausente.
+
+Railway backend e frontend:
+
+Auto Deploy desativado na última conferência
+realizada em 30/11/2026.
+
+Não houve nova conferência do Railway
+imediatamente antes do merge.
+
+Outros mecanismos de disponibilização não
+foram integralmente verificados.
+
+Flags efetivas de produção não consultadas.
+
+REAL_MONEY_ENABLED deve permanecer false.
+
+Não presumir o valor efetivo em produção
+a partir do padrão definido no código.
+
+Continuam proibidos sem autorização específica:
+
+- Migration operacional.
+- Deploy.
+- Dinheiro real.
+- Asaas real.
+- Alterações de credenciais ou flags.
+- Reativação de workflows de produção.
+- Operações em bancos existentes.
+- Exclusão de branches, worktrees ou stashes.
+
+Nenhuma autorização futura decorre
+automaticamente do merge.
+
+### 22.9. Patrimônio e preservação
+
+Última conferência durante AG-12.4.4:
+
+- Oito worktrees.
+- Quatro stashes.
+- Seis arquivos monetários preservados.
+- Dois containers descartáveis removidos.
+
+O runbook foi posteriormente acrescentado
+como sétimo arquivo da entrega.
+
+Não foi solicitada exclusão da branch
+durante o merge.
+
+Não presumir nova contagem de worktrees
+ou stashes sem conferência atual.
+
+Preservar alterações locais não relacionadas
+existentes no worktree principal.
+
+### 22.10. Árvore mestre atualizada
+
+AG-01 a AG-07: concluídas.
+
+AG-08: concluída com ressalvas.
+AG-09: consolidação documental concluída.
+AG-10: reconciliação estratégica concluída.
+
+AG-11: aguardando esclarecimentos técnicos
+e comerciais suficientes do Asaas.
+
+AG-12: em andamento.
+
+  AG-12.1: diagnóstico monetário concluído.
+  AG-12.2: implementação concluída.
+  AG-12.2.1: ajuste de teste concluído.
+  AG-12.3: revisão inicial e correção concluídas.
+  AG-12.3.2: revisão independente aprovada.
+  AG-12.4: persistência monetária integrada.
+  AG-12.5.2: logs de startup integrados.
+  AG-12.5.3: segurança dos tokens integrada.
+  AG-12.5.4: endpoint CI corrigido e integrado.
+  AG-12.5.5: auditoria de dependências integrada.
+  AG-12.5.6: indicadores financeiros pendentes.
+  AG-12.6: consolidação anterior concluída.
+  AG-12.7: consolidação anterior concluída.
+  AG-12.8: consolidação documental atual.
+
+AG-13: integração comercial pendente.
+AG-14: homologação e lançamento pendentes.
+
+Saneamento técnico:
+4 dos 5 itens originais integrados.
+
+80% refere-se exclusivamente à contagem
+desses cinco itens de saneamento.
+
+Não representa percentual global do produto.
+
+### 22.11. Próxima prioridade estratégica
+
+AG-12.5.6:
+
+Substituir indicadores financeiros artificiais
+do frontend por dados reais, fórmulas validadas
+ou indicação explícita de indisponibilidade.
+
+Preservar interface, cards e funcionalidades
+existentes.
+
+Não inventar valores financeiros.
+
+Estimativa preliminar anterior: 2 a 4 horas.
+Revalidar após leitura dirigida do código.
+
+Não iniciar nova auditoria global do produto.
+
+Registrar separadamente os defeitos preexistentes
+de datetime na IA e sanitização em dev_seed.py.
+
+AG-11 permanece dependente do retorno técnico
+e comercial suficiente do Asaas.
+
+Nenhuma nova resposta do Asaas foi verificada
+nesta missão.
+
+Não substituir parceiro financeiro sem
+decisão expressa do proprietário.
+
+Nenhuma estimativa global de conclusão
+ou lançamento foi recalculada.
+
+Preservar a estratégia original:
+
+Finalizar o produto, reutilizar o patrimônio
+existente, trabalhar somente no delta pendente
+e manter todas as travas financeiras.
+
+Nenhuma nova missão está automaticamente
+autorizada por este checkpoint.
