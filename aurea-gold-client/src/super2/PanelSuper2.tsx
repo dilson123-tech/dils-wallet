@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   fetchPixBalance,
   fetchPixHistory,
+  finiteOrNull,
   PixBalancePayload,
   PixHistoryDay,
 } from "./api";
@@ -28,12 +29,15 @@ export default function PanelSuper2() {
   const [showHistory, setShowHistory] = useState(false);
 
   async function load() {
+    // limpa dados anteriores: nada obsoleto aparece durante recarga/falha
+    setBalance(null);
     try {
       setLoading(true);
       setErr(null);
       const b = await fetchPixBalance();
       setBalance(b);
     } catch (e: any) {
+      setBalance(null);
       setErr(e?.message ?? "Falha ao carregar dados do PIX.");
     } finally {
       setLoading(false);
@@ -44,9 +48,13 @@ export default function PanelSuper2() {
     load();
   }, []);
 
-  const saldo = balance?.saldo_atual ?? 0;
-  const entradasMes = (balance as any)?.entradas_mes ?? 0;
-  const saidasMes = (balance as any)?.saidas_mes ?? 0;
+  // Sem fonte confiável => "Indisponível"; R$ 0,00 só quando o backend envia 0.
+  const saldo =
+    finiteOrNull(balance?.saldo) ?? finiteOrNull(balance?.saldo_atual);
+  const entradasMes = finiteOrNull(balance?.entradas_mes);
+  const saidasMes = finiteOrNull(balance?.saidas_mes);
+  const indicator = (v: number | null): string =>
+    loading ? "Carregando..." : err || v === null ? "Indisponível" : fmtBRL(v);
 
   function handlePixSent() {
     setShowSendModal(false);
@@ -107,7 +115,7 @@ export default function PanelSuper2() {
             <div className="flex flex-col">
               <span className="text-[10px] opacity-70">Saldo disponível</span>
               <span className="text-[13px] font-semibold text-[#facc15]">
-                {fmtBRL(saldo)}
+                {indicator(saldo)}
               </span>
             </div>
             <span className="text-[9px] px-2 py-0.5 rounded-full border border-[#facc15]/40 text-[#facc15]">
@@ -120,11 +128,11 @@ export default function PanelSuper2() {
           <div className="grid grid-cols-2 gap-2 text-[10px]">
             <div className="rounded-md border border-[#d4af37]/20 bg-black/60 px-2 py-1.5">
               <div className="opacity-70">Entradas (Mês)</div>
-              <div className="font-semibold">{fmtBRL(entradasMes)}</div>
+              <div className="font-semibold">{indicator(entradasMes)}</div>
             </div>
             <div className="rounded-md border border-[#d4af37]/20 bg-black/60 px-2 py-1.5">
               <div className="opacity-70">Saídas (Mês)</div>
-              <div className="font-semibold">{fmtBRL(saidasMes)}</div>
+              <div className="font-semibold">{indicator(saidasMes)}</div>
             </div>
           </div>
         </section>

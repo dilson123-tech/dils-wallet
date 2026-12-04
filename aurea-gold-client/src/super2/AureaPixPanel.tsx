@@ -12,7 +12,7 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, USER_EMAIL, fetchPixHistory, fetchWalletPartnerStatus, type PixHistoryItem, type WalletPartnerStatus } from "./api";
+import { API_BASE, USER_EMAIL, fetchPixHistory, fetchWalletPartnerStatus, finiteOrNull, type PixHistoryItem, type WalletPartnerStatus } from "./api";
 import { apiGet } from "../app/lib/http";
 import { withAuth } from "../lib/api";
 import { getToken, decodeJwtPayload } from "../lib/auth";
@@ -106,6 +106,12 @@ function formatBRL(value: number | null): string {
   });
 }
 
+// Indicador financeiro: valor ausente/inválido nunca vira R$ 0,00.
+function formatIndicatorBRL(value: unknown): string {
+  const n = finiteOrNull(value);
+  return n === null ? "Indisponível" : formatBRL(n);
+}
+
 
 function formatDescricaoPublicaPix(
   descricao: string | null | undefined
@@ -136,7 +142,7 @@ export default function AureaPixPanel({
   const [saldoSource, setSaldoSource] = useState<"real" | "simulado">(
     "simulado"
   );
-  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [balanceLoading, setBalanceLoading] = useState(true); // carrega no mount
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [balanceReloadToken, setBalanceReloadToken] = useState(0);
 
@@ -208,23 +214,21 @@ export default function AureaPixPanel({
     let alive = true; // flag para evitar atualizar state depois do unmount
 
     const loadBalance = async () => {
+      // limpa valores anteriores: nada obsoleto aparece durante recarga/falha
+      setSaldoPix(null);
+      setEntradasMes(null);
+      setSaidasMes(null);
+      setSaldoSource("simulado");
       try {
         setBalanceLoading(true);
         setBalanceError(null);
 
                   const data: any = await apiGet("/api/v1/pix/balance?days=7");
-const saldo =
-          typeof data?.saldo === "number"
-            ? data.saldo
-            : typeof data?.balance === "number"
-            ? data.balance
-            : null;
+        const saldo = finiteOrNull(data?.saldo) ?? finiteOrNull(data?.balance);
 
-        const entradas =
-          typeof data?.entradas_mes === "number" ? data.entradas_mes : null;
+        const entradas = finiteOrNull(data?.entradas_mes);
 
-        const saidas =
-          typeof data?.saidas_mes === "number" ? data.saidas_mes : null;
+        const saidas = finiteOrNull(data?.saidas_mes);
 
         const modo =
           data?.source === "real" || data?.source === "REAL" ? "real" : "simulado";
@@ -238,6 +242,10 @@ const saldo =
       } catch (err) {
         console.error("[AureaPixPanel] Erro ao carregar /api/v1/pix/balance:", err);
         if (!alive) return;
+        setSaldoPix(null);
+        setEntradasMes(null);
+        setSaidasMes(null);
+        setSaldoSource("simulado");
         setBalanceError(
           "Erro ao carregar os dados do PIX. Tente novamente em instantes."
         );
@@ -736,11 +744,17 @@ const saldo =
     };
   }, [history]);
 
-  const saldoPixDisplay = saldoPix !== null ? formatBRL(Math.max(0, saldoPix)) : "R$ 0,00";
-  const entradasMesDisplay =
-    entradasMes !== null ? formatBRL(entradasMes) : "R$ 0,00";
-  const saidasMesDisplay =
-    saidasMes !== null ? formatBRL(saidasMes) : "R$ 0,00";
+  // carregando => "Carregando..."; erro/campo ausente => "Indisponível";
+  // R$ 0,00 só quando o backend realmente envia zero.
+  const balanceIndicator = (value: number | null): string =>
+    balanceLoading
+      ? "Carregando..."
+      : balanceError || value === null
+      ? "Indisponível"
+      : formatBRL(value);
+  const saldoPixDisplay = balanceIndicator(saldoPix);
+  const entradasMesDisplay = balanceIndicator(entradasMes);
+  const saidasMesDisplay = balanceIndicator(saidasMes);
 
 
   // PIX_EARLY_INTERNAL_PAGE_OK
@@ -1304,9 +1318,9 @@ const saldo =
                         Saldo líquido estimado
                       </div>
                       <div
-                      className={`font-semibold ${pixInsightMetrics.saldo_liquido_estimado >= 0 ? "text-emerald-300" : "text-rose-300"}`}
+                      className={`font-semibold ${(finiteOrNull(pixInsightMetrics.saldo_liquido_estimado) ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"}`}
                       >
-                        {formatBRL(pixInsightMetrics.saldo_liquido_estimado)}
+                        {formatIndicatorBRL(pixInsightMetrics.saldo_liquido_estimado)}
                       </div>
                     </div>
 
@@ -1315,7 +1329,7 @@ const saldo =
                         Entradas mês
                       </div>
                       <div className="font-semibold text-emerald-300">
-                        {formatBRL(pixInsightMetrics.entradas_mes)}
+                        {formatIndicatorBRL(pixInsightMetrics.entradas_mes)}
                       </div>
                     </div>
 
@@ -1324,7 +1338,7 @@ const saldo =
                         Saídas mês
                       </div>
                       <div className="font-semibold text-rose-300">
-                        {formatBRL(pixInsightMetrics.saidas_mes)}
+                        {formatIndicatorBRL(pixInsightMetrics.saidas_mes)}
                       </div>
                     </div>
 
@@ -1333,10 +1347,11 @@ const saldo =
                         Movimentação 7 dias
                       </div>
                       <div className="font-semibold text-amber-100">
-                        {formatBRL(
-                          pixInsightMetrics.entradas_7d -
-                            pixInsightMetrics.saidas_7d
-                        )}
+                        {(() => {
+                          const e7 = finiteOrNull(pixInsightMetrics.entradas_7d);
+                          const s7 = finiteOrNull(pixInsightMetrics.saidas_7d);
+                          return e7 !== null && s7 !== null ? formatBRL(e7 - s7) : "Indisponível";
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -1393,7 +1408,7 @@ const saldo =
                     Resultado líquido
                   </div>
                   <div
-                    className={`font-semibold ${pixInsightMetrics.saldo_liquido_estimado >= 0 ? "text-emerald-300" : "text-rose-300"}`}
+                    className={`font-semibold ${resumo.liquido >= 0 ? "text-emerald-300" : "text-rose-300"}`}
                   >
                     {formatBRL(resumo.liquido)}
                   </div>

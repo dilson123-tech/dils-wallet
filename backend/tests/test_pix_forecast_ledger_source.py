@@ -109,6 +109,8 @@ def test_forecast_ignores_legacy_transaction_rows(db_session):
     assert forecast["entradas_mes"] == 0.0
     assert forecast["saidas_mes"] == 0.0
     assert forecast["saldo_atual"] == _balance(db_session) == 0.0
+    # Sem histórico no ledger: não há base para projeção.
+    assert forecast["nivel_risco"] == "indisponivel"
 
 
 def test_forecast_should_match_ledger_source_of_truth(db_session):
@@ -119,7 +121,8 @@ def test_forecast_should_match_ledger_source_of_truth(db_session):
     assert forecast["saldo_atual"] == _balance(db_session) == 900.0
     assert forecast["entradas_mes"] == 1000.0
     assert forecast["saidas_mes"] == 100.0
-    # media 100/10 dias * 31 = 310 -> 1000 - 310 = 690 >= 20% de 1000 -> ok
+    # Projeção conservadora: saldo 900 - (100/10 dias) * 21 dias restantes
+    # = 690 >= 20% de 1000 -> ok
     assert forecast["previsao_fim_mes"] == pytest.approx(690.0)
     assert forecast["nivel_risco"] == "ok"
 
@@ -132,3 +135,5 @@ def test_forecast_isolates_user(db_session):
     assert other["saldo_atual"] == 0.0
     assert other["entradas_mes"] == 0.0
     assert other["saidas_mes"] == 0.0
+    assert other["previsao_fim_mes"] == 0.0
+    assert other["nivel_risco"] == "indisponivel"
