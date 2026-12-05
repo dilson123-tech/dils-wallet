@@ -2459,3 +2459,509 @@ e manter todas as travas financeiras.
 
 Nenhuma nova missão está automaticamente
 autorizada por este checkpoint.
+
+---
+
+## 23. Conclusão AG-12.5.6, auditoria Railway e continuidade Signature 24K — 05/12/2026
+
+Data de referência: 05/12/2026.
+Horário de referência: Brasília.
+
+Esta seção atualiza o estado operacional da
+seção 22, preservando integralmente a
+estratégia permanente definida na seção 17.1.
+
+### 23.0. Origem das evidências
+
+Duas categorias de evidência são registradas
+nesta seção e não devem ser confundidas:
+
+- [REPORTADO]: informado em relatórios anteriores
+  de agentes ou do proprietário, não reexecutado
+  nesta missão.
+- [VERIFICADO 05/12/2026]: conferido nesta missão,
+  em modo somente leitura, via Git e GitHub CLI.
+
+Nenhuma verificação de Railway, Asaas, Agilize,
+produção ou testes foi reexecutada nesta missão.
+
+### 23.1. Encerramento técnico AG-12.5.6
+
+Objetivo: substituir indicadores financeiros
+artificiais do frontend por agregações
+fundamentadas no ledger.
+
+Evidências [REPORTADO]:
+
+- Remoção de sete multiplicadores artificiais
+  em modo real.
+- Agregações monetárias com Decimal e SQL.
+- Recorte mensal no calendário de São Paulo.
+- Projeções conservadoras.
+- Indicadores de risco sem informação suficiente
+  apresentados como indisponíveis.
+- Quatro arquivos backend e quatro frontend.
+- SQLite: 1100 testes aprovados e 31 ignorados.
+- PostgreSQL: 22 verificações.
+- Typecheck e build frontend aprovados.
+- 25 cenários de helpers financeiros.
+- 24/24 verificações visuais desktop/mobile.
+
+Não somar esses resultados com os da seção 22.
+
+Ressalvas da revisão independente, preservadas
+e não tratadas nesta entrega:
+
+- Payload desconhecido do parceiro classificado
+  como demo.
+- Mudanças de identidade do token não
+  integralmente comprovadas.
+- Possibilidade de registros com data futura
+  no saldo acumulado.
+- Scripts externos e componentes inativos.
+- Fragilidades CSS preexistentes.
+- Formatação monetária residual.
+- Flags efetivas de produção não verificadas.
+
+Nenhuma correção dessas ressalvas foi
+autorizada como consequência desta missão.
+
+### 23.2. PR #329 — estado pré-merge
+
+Repositório: dilson123-tech/dils-wallet.
+Branch: fix/financial-indicators.
+PR: #329.
+
+HEAD aprovado:
+
+6278e00610fe09dfa4a5af98185e3ed1c9ef45f8
+
+[VERIFICADO 05/12/2026] O headRefOid do PR
+corresponde ao HEAD aprovado.
+
+Estado pré-merge [REPORTADO]:
+
+- OPEN.
+- MERGEABLE.
+- CLEAN.
+- 16 checks SUCCESS.
+- Dois checks smoke-prod SKIPPED.
+- Zero falhas, cancelamentos ou pendências.
+
+Workflow aurea-gold-smoke inicialmente
+cancelado por timeout.
+
+Run: 47241794337.
+
+Reexecução autorizada pelo proprietário
+e concluída com sucesso.
+
+[VERIFICADO 05/12/2026] Run 47241794337:
+run_attempt=2, conclusion=success,
+headSha 6278e006.
+
+Durações [REPORTADO]:
+
+- Lint: 13 segundos.
+- Smoke: 20 segundos.
+
+### 23.3. Auditoria Railway — Auto Deploy
+
+Todo o conteúdo desta subseção é [REPORTADO].
+Nenhuma consulta Railway foi reexecutada
+nesta missão.
+
+Foi identificada a existência de múltiplos
+projetos Railway vinculados ao mesmo
+repositório.
+
+Workspace auditado:
+
+f0fc68bc-a07d-4b65-84c1-69480898c0ac
+
+Método: API GraphQL oficial, com paginação
+conferida.
+
+Operações oficiais identificadas:
+
+- serviceInstanceAutoDeployStatus
+- serviceInstanceAutoDeployUpdate
+
+deploymentTriggerUpdate NÃO é o controle
+específico de Auto Deploy e não deve ser
+confundido com ele.
+
+#### 23.3.1. Serviço público
+
+aurea-prod-public: Auto Deploy desativado
+manualmente, mediante autorização do
+proprietário, e posteriormente confirmado
+pela API.
+
+#### 23.3.2. Instâncias adicionais
+
+A consulta global identificou outras 19
+instâncias com enabled=true, distribuídas
+por 17 projetos:
+
+- 17 sem impedimento informado.
+- Duas com reason=NO_REPO.
+
+A contagem preliminar de 18 foi corrigida
+para 19 após consulta oficial.
+
+Projetos envolvidos:
+
+- fabulous-presence
+- acceptable-serenity
+- sincere-amazement (três instâncias)
+- profound-passion
+- giving-benevolence
+- intelligent-inspiration
+- disciplined-youthfulness
+- triumphant-illumination
+- artistic-energy
+- agile-ambition
+- alluring-happiness
+- proactive-stillness
+- agile-inspiration
+- amiable-creativity
+- delightful-enthusiasm
+- creative-radiance
+- balanced-transformation
+
+O proprietário autorizou especificamente
+a desativação das 19 instâncias.
+
+Execução:
+
+1. Piloto em fabulous-presence.
+2. Confirmação independente enabled=false.
+3. Lote das 18 instâncias restantes.
+4. Verificação individual após cada alteração.
+5. Interrupção automática prevista em caso
+   de falha.
+6. Lote concluído integralmente com sucesso.
+7. Os dois casos NO_REPO também confirmados
+   como enabled=false.
+
+Total: 20 instâncias desativadas e verificadas,
+incluindo aurea-prod-public.
+
+#### 23.3.3. Auditoria global final
+
+Escopo: repositório dilson123-tech/dils-wallet,
+branch main.
+
+Resultado:
+
+total: 0
+triggers: []
+
+Não extrapolar esse resultado para outros
+repositórios, branches, workspaces ou
+mecanismos de publicação.
+
+Não foram solicitadas: exclusão de recursos,
+desconexão intencional de repositório ou
+implantação manual.
+
+#### 23.3.4. Pendências preservadas
+
+Três alterações pendentes identificadas em
+sincere-amazement: não aplicar nem descartar
+sem autorização específica.
+
+#### 23.3.5. Aviso de descontinuação
+
+Railway anunciou descontinuação de
+railway.json / railway.toml, com
+funcionamento anunciado até 01/01/2027.
+
+Não executar railway config migrate
+sem autorização específica.
+
+A CLI Railway foi atualizada automaticamente
+de 5.75.0 para 5.77.2 durante a investigação.
+
+### 23.4. Merge e CI pós-merge
+
+Merge expressamente autorizado pelo
+proprietário.
+
+Método: squash, com proteção pelo SHA exato
+aprovado.
+
+[VERIFICADO 05/12/2026]:
+
+- PR #329: MERGED.
+- Commit integrado:
+  2643d9d27f0fc14dac89510a3fec5cf35a0d6577
+- mergedAt: 2026-12-05T03:32:15Z.
+- Brasília: 05/12/2026, 00:32:15.
+- origin/main aponta para 2643d9d2 na
+  conferência desta missão.
+
+Nenhuma exclusão de branch solicitada.
+
+CI principal [VERIFICADO 05/12/2026]:
+
+47473808194 — CI — dils-wallet — SUCCESS.
+
+- Backend tests: 2min14s.
+- Client build: 18s.
+- Backend build: 19s.
+- Lint: 3s.
+- Smoke-prod: SKIPPED.
+
+Workflows complementares, todos no commit
+2643d9d2 [VERIFICADO 05/12/2026]:
+
+- notify-canary: 47473822691 — SUCCESS.
+- smoke-pix: 47473808182 — SUCCESS.
+- pip-audit: 47473808215 — SUCCESS.
+- Concorrência PostgreSQL: 47473808245 — SUCCESS.
+- aurea-gold-smoke: 47473808275 — SUCCESS.
+- Idempotência PIX: 47473808348 — SUCCESS.
+- codeql: 47473808265 — SUCCESS.
+- notify-on-failure: 47473822709 — SKIPPED.
+- Fail Fast: 47473808202 — SKIPPED.
+
+Consolidado: oito workflows bem-sucedidos,
+dois ignorados, zero falhas.
+
+AG-12.5.6 oficialmente concluída tecnicamente
+no GitHub.
+
+Não equivale a homologação de produção,
+deploy ou migration.
+
+### 23.5. Travas operacionais
+
+Última conferência anterior ao merge
+[REPORTADO]:
+
+- GHCR 187617251: disabled_manually.
+- health-prod 191964509: disabled_manually.
+- Smoke Prod 194655143: disabled_manually.
+- Variáveis de repositório: nenhuma.
+- PROD_SMOKE_ENABLED ausente no escopo
+  consultado.
+
+[VERIFICADO 05/12/2026], após o merge:
+
+- Os três workflows acima permanecem
+  disabled_manually.
+- Variáveis de repositório: total_count 0.
+
+REAL_MONEY_ENABLED deve permanecer false.
+
+Valor efetivo das flags em produção:
+não verificado.
+
+Continuam proibidos sem autorização específica:
+
+- Deploy manual.
+- Migration operacional.
+- Dinheiro real.
+- Asaas real.
+- Alterações de flags ou credenciais.
+- Operações em bancos existentes.
+- Reativação de workflows de produção.
+- Exclusão de branches, stashes ou worktrees.
+
+Nenhuma autorização futura decorre
+automaticamente do merge.
+
+### 23.6. Asaas e situação comercial
+
+Todo o conteúdo desta subseção é [REPORTADO].
+
+Chamado interno Asaas #2125211, aberto em
+01/12/2026.
+
+Em 04/12/2026, o Asaas confirmou aprovação
+das alterações de informações comerciais da
+Áurea Gold Tecnologia Ltda.
+
+Entretanto, solicitou novamente:
+
+- Documento original de identificação,
+  frente e verso.
+- Imagens completas e legíveis.
+- Selfie atual do administrador.
+
+Reenvio e aprovação cadastral integral:
+ainda não comprovados.
+
+Não declarar KYC concluído.
+Não declarar BaaS aprovado.
+Não declarar operação financeira real liberada.
+
+AG-11 permanece parcialmente bloqueada
+por dependência externa.
+
+Agilize confirmou habilitação para emissão
+de notas fiscais em 04/12/2026.
+
+Habilitação fiscal não equivale a autorização
+financeira nem a aprovação do Asaas.
+
+### 23.7. Continuidade Signature 24K (AG-15)
+
+Worktree:
+~/dils-wallet-wt/signature-24k
+
+Branch:
+feat/aurea-signature-24k
+
+Baseline anterior:
+6278e00610fe09dfa4a5af98185e3ed1c9ef45f8
+
+Histórico [REPORTADO]:
+
+- AG15.1: diagnóstico da arquitetura visual.
+- AG15.2.1: baseline e infraestrutura.
+- AG15.2.2: recuperação das classes Tailwind.
+- AG15.3: identidade visual Signature 24K.
+- AG15.4: refinamento estrutural, login
+  e navegação.
+- AG15.5: refinamento Gestão, Pagar e Mais.
+
+Identidade visual aprovada pelo proprietário.
+
+Paleta:
+
+- Ouro vivo: #F2D16B.
+- Ouro intenso: #FFDA60.
+- Champanhe: #FFF0BB.
+- Ouro profundo: #B88A22.
+- Preto mineral: #141416.
+
+Estado da worktree [VERIFICADO 05/12/2026,
+somente leitura]:
+
+- Branch: feat/aurea-signature-24k.
+- HEAD: 6278e00610fe09dfa4a5af98185e3ed1c9ef45f8.
+- Quatro arquivos modificados, sem commit:
+  - aurea-gold-client/src/App.tsx
+  - aurea-gold-client/src/AppShell.tsx
+  - aurea-gold-client/src/index.css
+  - aurea-gold-client/src/gestao/AureaGestaoPanel.tsx
+
+Caminho efetivo do AppShell confirmado:
+aurea-gold-client/src/AppShell.tsx
+(não aurea-gold-client/src/components/AppShell.tsx).
+
+AG15.5 [REPORTADO]:
+
+- Ícone do BannerCard corrigido para 44×44.
+- 56 testes de autenticação aprovados.
+- Typecheck e build aprovados.
+- Seis estados financeiros simulados preservados.
+- Nove arquivos protegidos preservados.
+- Pagar e Mais mantidos sem alterações
+  adicionais.
+
+Tempo acumulado reportado das cinco etapas
+medidas: 1h55min30s de execução do agente.
+
+Não confundir com jornada humana.
+
+Estimativa provisória do ChatGPT para o saldo
+da frente visual: 7 a 11 horas, excluindo
+recuperação Android.
+
+Evidências AG15.5:
+
+/tmp/claude-1000/s/849121785817/scratchpad/ag155/r2/
+
+[VERIFICADO 05/12/2026] Diretório ainda
+existente nesta conferência. Arquivos
+temporários sujeitos a perda. Preservação
+permanente pendente de autorização.
+
+#### 23.7.1. Atenção — ancestralidade após squash
+
+O squash merge do PR #329 alterou a
+ancestralidade da main.
+
+[VERIFICADO 05/12/2026] O commit 6278e006
+(HEAD da worktree Signature) NÃO é ancestral
+de origin/main (2643d9d2).
+
+Antes de continuar AG15.6, diagnosticar e
+planejar integração segura da Signature com
+a nova main, preservando todas as alterações
+locais.
+
+Não executar rebase, reset, checkout
+destrutivo, stash ou merge sem autorização
+específica.
+
+#### 23.7.2. Próximas etapas AG-15
+
+- AG15.6: Conta/Pix — próxima frente técnica,
+  precedida do diagnóstico de 23.7.1.
+- AG15.7: recuperação do Android existente,
+  sem reinventar aplicativo.
+- AG15.8: validação física e acessibilidade.
+- AG15.9: revisão independente Codex e
+  integração controlada.
+
+Nenhuma dessas etapas foi iniciada por
+esta missão.
+
+### 23.8. Árvore mestre atualizada
+
+AG-01 a AG-07: concluídas.
+
+AG-08: concluída com ressalvas.
+AG-09: consolidação documental concluída.
+AG-10: reconciliação estratégica concluída.
+
+AG-11: parcialmente bloqueada por dependência
+externa Asaas (ver 23.6).
+
+AG-12: saneamento técnico concluído.
+
+  AG-12.1 a AG-12.5.5: conforme seção 22.10.
+  AG-12.5.6: indicadores financeiros concluídos
+  e integrados (PR #329, commit 2643d9d2).
+  AG-12.6 e AG-12.7: consolidações anteriores.
+  AG-12.8: consolidação documental (seções 22 e 23).
+
+AG-13: integração comercial pendente.
+AG-14: homologação e lançamento pendentes.
+AG-15: Signature 24K em andamento
+(AG15.1 a AG15.5 reportadas; AG15.6 a AG15.9
+pendentes).
+
+Saneamento técnico:
+5 dos 5 itens originais integrados.
+
+100% refere-se exclusivamente à contagem
+desses cinco itens de saneamento.
+
+Não representa percentual global do produto.
+
+Nenhum percentual global do produto ou prazo
+global foi calculado nesta seção.
+
+### 23.9. Governança
+
+Diretriz estratégica mantida:
+
+Finalizar produto real, gerar receita,
+preservar patrimônio existente e trabalhar
+somente no delta necessário.
+
+Papéis:
+
+- ChatGPT: coordenação e reconciliação.
+- Claude Code: execução autorizada.
+- Codex: revisão independente.
+- Proprietário: decisões e autorizações.
+
+Nenhuma nova missão está automaticamente
+autorizada por este checkpoint.
