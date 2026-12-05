@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import {API_BASE, USER_EMAIL, sendPix, fetchPixList, fetchWalletPartnerStatus, type PixListItem, type WalletPartnerStatus} from "./api";
+import {API_BASE, USER_EMAIL, sendPix, fetchPixList, fetchWalletPartnerStatus, finiteOrNull, normalizeRiskLevel, type PixListItem, type PixRiskLevel, type WalletPartnerStatus} from "./api";
 import { IaHeadlineLab } from "./IaHeadlineLab";
 import AureaAIChat from "./AureaAIChat";
 import AureaPixChart from "./AureaPixChart";
@@ -23,6 +23,7 @@ import {
 
 type PixShortcutAction = "enviar" | "receber" | "extrato";
 type HomeOpeningLayer = "saldo" | "cofrinhos" | "investimentos" | "cripto";
+type FinanceLoadStatus = "loading" | "ok" | "error" | "no_session";
 type ContaInnerPage =
   | "guardado"
   | "investido"
@@ -211,13 +212,33 @@ export default function SuperAureaHome({ onPixShortcut, onLogout }: SuperAureaHo
     walletPartnerStatus?.wallet_mode === "partner" &&
     walletPartnerStatus?.real_money === true;
 
-  const homeWalletModeLabel = isPartnerWalletReal
-    ? "Conta parceira ativa"
-    : "Modo demonstração";
+  // Modo da carteira: "demo" só quando o backend confirma que não é parceiro real.
+  // Status ainda não carregado ou com falha nunca vira demonstração.
+  const walletModeState: "loading" | "demo" | "real" | "unknown" = isPartnerWalletReal
+    ? "real"
+    : walletPartnerStatus !== null
+    ? "demo"
+    : walletPartnerStatusError
+    ? "unknown"
+    : "loading";
 
-  const homeWalletModeDescription = isPartnerWalletReal
-    ? `Operação real via provedor ${walletPartnerStatus?.provider || "partner"}.`
-    : "Ambiente de demonstração, sem movimentar dinheiro real. A operação real será ativada via parceiro financeiro homologado.";
+  const homeWalletModeLabel =
+    walletModeState === "real"
+      ? "Conta parceira ativa"
+      : walletModeState === "demo"
+      ? "Modo demonstração"
+      : walletModeState === "loading"
+      ? "Verificando modo da conta"
+      : "Modo não confirmado";
+
+  const homeWalletModeDescription =
+    walletModeState === "real"
+      ? `Operação real via provedor ${walletPartnerStatus?.provider || "partner"}.`
+      : walletModeState === "demo"
+      ? "Ambiente de demonstração, sem movimentar dinheiro real. A operação real será ativada via parceiro financeiro homologado."
+      : walletModeState === "loading"
+      ? "Confirmando o modo da carteira."
+      : "Indicadores financeiros indisponíveis até o modo da carteira ser confirmado.";
 
   async function doDevLogin() {
     if (!DEV_LOGIN_ENABLED) return;
@@ -281,79 +302,88 @@ export default function SuperAureaHome({ onPixShortcut, onLogout }: SuperAureaHo
   const [homeRecentItems, setHomeRecentItems] = useState<PixListItem[] | null>(null);
   const [homeRecentLoading, setHomeRecentLoading] = useState(false);
 
-    const [forecastNivel, setForecastNivel] = useState<
-      | "ok"
-      | "atencao"
-      | "alerta"
-      | "critico"
-      | "observacao"
-      | "indisponivel"
-      | null
-    >(null);
+    // nivel_risco aceito do backend; desconhecido/ausente = null (exibido como Indisponível).
+    const [forecastNivel, setForecastNivel] = useState<PixRiskLevel | null>(null);
     const [forecastPrevisaoFimMes, setForecastPrevisaoFimMes] =
       useState<number | null>(null);
     const [homeOpeningLayer, setHomeOpeningLayer] =
       useState<HomeOpeningLayer>("saldo");
     const [contaInnerPage, setContaInnerPage] = useState<ContaInnerPage | null>(null);
 
+    // Estado de carga dos indicadores financeiros: distingue carregando, erro,
+    // sessão ausente e dado válido (inclusive zero legítimo vindo do backend).
+    const [balanceStatus, setBalanceStatus] = useState<FinanceLoadStatus>("loading");
+    const [forecastStatus, setForecastStatus] = useState<FinanceLoadStatus>("loading");
+
+    function clearFinancialIndicators() {
+      setSaldoReal(null);
+      setSaldoModo("simulado");
+      setSaldoUpdatedAt(null);
+      setEntradasMes(null);
+      setSaidasMes(null);
+      setForecastNivel(null);
+      setForecastPrevisaoFimMes(null);
+    }
+
     useEffect(() => {
   let alive = true;
 
   async function loadSaldo() {
+    // Nunca reaproveita valores de uma carga anterior (outro usuário/sessão).
+    clearFinancialIndicators();
+
     const tok = getToken();
     if (!tok) {
       // Sem token: não chama endpoints protegidos (evita 401 em loop)
+      setBalanceStatus("no_session");
+      setForecastStatus("no_session");
       return;
     }
 
+    setBalanceStatus("loading");
+    setForecastStatus("loading");
+
+    // --- 1) Saldo + entradas/saídas via /api/v1/pix/balance ---
     try {
-      // --- 1) Saldo + entradas/saídas via /api/v1/pix/balance ---
       const data: any = await apiGet("/api/v1/pix/balance?days=7");
-
-      const saldo =
-        typeof data?.saldo === "number"
-          ? data.saldo
-          : typeof data?.balance === "number"
-          ? data.balance
-          : null;
-
-      const entradas = typeof data?.entradas_mes === "number" ? data.entradas_mes : null;
-      const saidas = typeof data?.saidas_mes === "number" ? data.saidas_mes : null;
-      const modoReal = data?.source === "real" ? "real" : "simulado";
-
-      if (alive && saldo !== null) {
-        setSaldoReal(saldo);
-        setSaldoModo(modoReal);
-        if (modoReal === "real") setNeedAuth(false);
-        if (modoReal === "real") setSaldoUpdatedAt(new Date().toISOString());
-        else setSaldoUpdatedAt(null);
-        setEntradasMes(entradas);
-        setSaidasMes(saidas);
-      }
-
-      // --- 2) Forecast PIX ---
-      const forecastData: any = await apiGet("/api/v1/pix/forecast");
-
       if (!alive) return;
 
-      if (
-        typeof forecastData?.nivel_risco === "string" &&
-        ["ok", "atencao", "alerta", "critico", "observacao", "indisponivel"].includes(
-          forecastData.nivel_risco,
-        )
-      ) {
-        setForecastNivel(forecastData.nivel_risco);
-      } else {
-        setForecastNivel(null);
-      }
+      const saldo = finiteOrNull(data?.saldo) ?? finiteOrNull(data?.balance);
+      const modoReal = data?.source === "real" ? "real" : "simulado";
 
-      if (typeof forecastData?.previsao_fim_mes === "number") {
-        setForecastPrevisaoFimMes(forecastData.previsao_fim_mes);
-      } else {
-        setForecastPrevisaoFimMes(null);
-      }
+      setSaldoReal(saldo);
+      setSaldoModo(modoReal);
+      if (modoReal === "real") setNeedAuth(false);
+      setSaldoUpdatedAt(modoReal === "real" && saldo !== null ? new Date().toISOString() : null);
+      // Campo ausente/inválido fica null (Indisponível) — nunca vira zero.
+      setEntradasMes(finiteOrNull(data?.entradas_mes));
+      setSaidasMes(finiteOrNull(data?.saidas_mes));
+      setBalanceStatus("ok");
     } catch (e) {
-      console.error("[SuperAureaHome] Erro no loadSaldo():", e);
+      console.error("[SuperAureaHome] Erro ao carregar saldo:", e);
+      if (!alive) return;
+      setSaldoReal(null);
+      setSaldoUpdatedAt(null);
+      setEntradasMes(null);
+      setSaidasMes(null);
+      setBalanceStatus("error");
+      if (/401|Token ausente/i.test(String(e))) setNeedAuth(true);
+    }
+
+    // --- 2) Forecast PIX (projeção conservadora) ---
+    try {
+      const forecastData: any = await apiGet("/api/v1/pix/forecast");
+      if (!alive) return;
+
+      setForecastNivel(normalizeRiskLevel(forecastData?.nivel_risco));
+      setForecastPrevisaoFimMes(finiteOrNull(forecastData?.previsao_fim_mes));
+      setForecastStatus("ok");
+    } catch (e) {
+      console.error("[SuperAureaHome] Erro ao carregar previsão:", e);
+      if (!alive) return;
+      setForecastNivel(null);
+      setForecastPrevisaoFimMes(null);
+      setForecastStatus("error");
     }
   }
 
@@ -363,6 +393,14 @@ export default function SuperAureaHome({ onPixShortcut, onLogout }: SuperAureaHo
     alive = false;
   };
 }, [reloadKey]);
+
+// Sessão inválida detectada em qualquer chamada: descarta indicadores já exibidos.
+useEffect(() => {
+  if (!needAuth) return;
+  clearFinancialIndicators();
+  setBalanceStatus("no_session");
+  setForecastStatus("no_session");
+}, [needAuth]);
 
 useEffect(() => {
   let alive = true;
@@ -591,8 +629,26 @@ async function handleHomeInsight() {
     }
   }
 
-const saldoDisplay =
-    saldoModo === "real" ? formatBRL(saldoReal) : "R$ 0,00";
+  const INDISPONIVEL = "Indisponível";
+  const CARREGANDO = "Carregando...";
+
+  // Demo: valores zerados rotulados. Real: só valores do backend.
+  // Carregando/erro/sem sessão/campo ausente => nunca vira R$ 0,00.
+  const isDemoWallet = walletModeState === "demo";
+  const balanceLoading = walletModeState === "loading" || balanceStatus === "loading";
+  const forecastLoading = walletModeState === "loading" || forecastStatus === "loading";
+  const balanceTrusted =
+    walletModeState === "real" && balanceStatus === "ok" && saldoModo === "real";
+  const forecastTrusted = walletModeState === "real" && forecastStatus === "ok";
+
+  function indicatorBRL(value: number | null, trusted: boolean, loading: boolean): string {
+    if (isDemoWallet) return "R$ 0,00";
+    if (loading) return CARREGANDO;
+    if (!trusted || value === null) return INDISPONIVEL;
+    return formatBRL(value);
+  }
+
+  const saldoDisplay = indicatorBRL(saldoReal, balanceTrusted, balanceLoading);
 
   const saldoUpdatedHHMM = saldoUpdatedAt
     ? new Date(saldoUpdatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
@@ -603,13 +659,6 @@ const saldoDisplay =
       ? entradasMes - saidasMes
       : null;
 
-  const resultadoClass =
-    resultadoMes !== null && resultadoMes >= 0
-      ? "text-emerald-300"
-      : "text-red-300";
-
-  const resultadoLabel =
-    resultadoMes !== null && resultadoMes >= 0 ? "superávit" : "déficit";
 
   // --- PIX Atalhos (wire definitivo) ---
   function handlePixAtalho(action: "send" | "receive" | "extrato") {
@@ -695,79 +744,64 @@ const saldoDisplay =
 
   const currentOpeningLayer = openingLayerMeta[homeOpeningLayer];
 
-  const isDemoWallet = !isPartnerWalletReal || saldoModo !== "real";
-
   const safeSessionDisplayName =
     sessionDisplayName && sessionDisplayName !== "customer"
       ? sessionDisplayName
       : "Cliente Aurea";
 
-  const patrimonioGuardado =
-    !isDemoWallet && forecastPrevisaoFimMes !== null
-      ? Math.max(0, forecastPrevisaoFimMes * 0.22)
-      : 0;
+  // Sem fonte confiável para guardado/investido/espaço/contas: nada é estimado.
+  const semFonteDisplay = isDemoWallet ? "R$ 0,00" : INDISPONIVEL;
+  const contasProximasDisplay = isDemoWallet ? "0" : INDISPONIVEL;
 
-  const patrimonioInvestido =
-    !isDemoWallet && entradasMes !== null ? Math.max(0, entradasMes * 0.18) : 0;
-
-  const patrimonioComprometido =
-    !isDemoWallet && saidasMes !== null ? Math.max(0, saidasMes * 0.32) : 0;
-
-  const limiteCarteira =
-    !isDemoWallet && entradasMes !== null ? Math.max(0, entradasMes * 0.4) : 0;
-
-  const entradasPrevistas =
-    !isDemoWallet && entradasMes !== null ? Math.max(0, entradasMes * 0.12) : 0;
-
-  const saidasPrevistas =
-    !isDemoWallet && saidasMes !== null ? Math.max(0, saidasMes * 0.08) : 0;
-
-  const contasProximas =
-    !isDemoWallet && saidasMes !== null
-      ? Math.max(0, Math.min(6, Math.round(saidasMes / 1550)))
-      : 0;
-
-  const riscoCarteiraLabel = isDemoWallet
-    ? "Modo demonstração"
-    : forecastNivel === "critico"
-    ? "Risco alto"
-    : forecastNivel === "atencao"
-    ? "Risco moderado"
-    : forecastNivel === "observacao"
-    ? "Sob observação"
-    : "Operação estável";
-
-  const segurancaCarteiraLabel = isDemoWallet ? "Sem dinheiro real" : "Conta protegida";
+  const riskLevelLabel = (nivel: PixRiskLevel | null): string | null =>
+    nivel === "critico"
+      ? "Crítico"
+      : nivel === "alerta"
+      ? "Alerta"
+      : nivel === "atencao"
+      ? "Atenção"
+      : nivel === "ok"
+      ? "Tranquilo"
+      : null; // indisponivel / ausente / desconhecido nunca é exibido como estável
 
   const forecastNivelDisplayLabel = isDemoWallet
     ? "Modo demonstração"
-    : forecastNivel === "critico"
-    ? "Crítico"
-    : forecastNivel === "atencao"
-    ? "Atenção"
-    : forecastNivel === "observacao"
-    ? "Observação"
-    : forecastNivel === "ok"
-    ? "Tranquilo"
-    : "—";
+    : forecastLoading
+    ? CARREGANDO
+    : (forecastTrusted && riskLevelLabel(forecastNivel)) || INDISPONIVEL;
 
-  const forecastPrevisaoFimMesDisplay =
-    !isDemoWallet && forecastPrevisaoFimMes !== null ? forecastPrevisaoFimMes : 0;
+  // Projeção só é válida com nível de risco conhecido (não "indisponivel").
+  const forecastProjectionValid =
+    forecastTrusted && riskLevelLabel(forecastNivel) !== null && forecastPrevisaoFimMes !== null;
 
-  const entradasMesDisplay =
-    !isDemoWallet && entradasMes !== null ? entradasMes : 0;
+  const forecastPrevisaoFimMesDisplay = isDemoWallet
+    ? "R$ 0,00"
+    : forecastLoading
+    ? CARREGANDO
+    : forecastProjectionValid
+    ? formatBRL(forecastPrevisaoFimMes)
+    : INDISPONIVEL;
 
-  const saidasMesDisplay =
-    !isDemoWallet && saidasMes !== null ? saidasMes : 0;
+  const entradasMesDisplay = indicatorBRL(entradasMes, balanceTrusted, balanceLoading);
+  const saidasMesDisplay = indicatorBRL(saidasMes, balanceTrusted, balanceLoading);
 
-  const resultadoMesDisplay = entradasMesDisplay - saidasMesDisplay;
+  // Resultado só existe quando entradas E saídas vieram do backend.
+  const resultadoMesReal = balanceTrusted ? resultadoMes : null;
+  const resultadoMesDisplay = indicatorBRL(resultadoMesReal, balanceTrusted, balanceLoading);
+  const resultadoClass =
+    resultadoMesReal !== null && resultadoMesReal >= 0 ? "text-emerald-300" : "text-red-300";
+  const resultadoLabel =
+    resultadoMesReal !== null && resultadoMesReal >= 0 ? "superávit" : "déficit";
+
   const mobilePerformanceCopy = isDemoWallet
     ? "Valores zerados para demonstração"
-    : resultadoMes !== null
-    ? resultadoMes >= 0
-      ? `Resultado do mês ${formatBRL(resultadoMes)}`
-      : `Mês em ajuste ${formatBRL(Math.abs(resultadoMes))}`
-    : "Conta pronta para movimentar";
+    : balanceLoading
+    ? CARREGANDO
+    : resultadoMesReal !== null
+    ? resultadoMesReal >= 0
+      ? `Resultado do mês ${formatBRL(resultadoMesReal)}`
+      : `Mês em ajuste ${formatBRL(Math.abs(resultadoMesReal))}`
+    : "Resultado do mês indisponível";
 
 
   const contaInnerPages: Record<ContaInnerPage, ContaInnerPageInfo> = {
@@ -775,48 +809,48 @@ const saldoDisplay =
       Icon: Wallet,
       eyebrow: "Patrimônio rápido",
       title: "Guardado",
-      value: formatBRL(patrimonioGuardado),
-      description: "Reserva projetada da carteira Aurea.",
+      value: semFonteDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Sem fonte de dados confiável no momento.",
       detail: "Aqui vamos concentrar reserva, cofrinhos e valores separados da movimentação principal, sem representar dinheiro real enquanto a carteira estiver em demonstração.",
     },
     investido: {
       Icon: TrendingUp,
       eyebrow: "Patrimônio rápido",
       title: "Investido",
-      value: formatBRL(patrimonioInvestido),
-      description: "Visão de crescimento da carteira.",
+      value: semFonteDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Sem fonte de dados confiável no momento.",
       detail: "Área preparada para produtos de investimento, rendimentos e evolução patrimonial quando houver parceiro homologado e fluxo autorizado.",
     },
     espaco: {
       Icon: Gauge,
       eyebrow: "Patrimônio rápido",
       title: "Espaço",
-      value: formatBRL(limiteCarteira),
-      description: "Fôlego operacional disponível.",
+      value: semFonteDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Sem fonte de dados confiável no momento.",
       detail: "Resumo do espaço operacional da conta para movimentações futuras, respeitando limites, KYC/KYB e bloqueio de dinheiro real no modo demo.",
     },
     entradas: {
       Icon: ArrowDownCircle,
       eyebrow: "Agenda financeira",
       title: "Entradas",
-      value: formatBRL(entradasPrevistas),
-      description: "Entradas previstas no período.",
+      value: entradasMesDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Entradas registradas no mês.",
       detail: "Aqui ficam recebimentos esperados, cobranças e valores de entrada ainda sem liquidação real enquanto a carteira estiver em sandbox/demonstração.",
     },
     saidas: {
       Icon: ArrowUpCircle,
       eyebrow: "Agenda financeira",
       title: "Saídas",
-      value: formatBRL(saidasPrevistas),
-      description: "Saídas previstas e compromissos.",
+      value: saidasMesDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Saídas registradas no mês.",
       detail: "Área para organizar pagamentos, compromissos e previsões de saída sem executar pagamento real nesta etapa.",
     },
     contas: {
       Icon: Clock3,
       eyebrow: "Agenda financeira",
       title: "Contas",
-      value: String(contasProximas),
-      description: "Contas próximas no radar.",
+      value: contasProximasDisplay,
+      description: isDemoWallet ? "Valor de demonstração (zerado)." : "Sem fonte de dados confiável no momento.",
       detail: "Aqui vamos abrir a visão de contas, vencimentos e alertas, sem débito automático ou liquidação real por enquanto.",
     },
     enviar: {
@@ -939,7 +973,7 @@ const saldoDisplay =
         <div className="hidden md:flex items-center gap-2">
           <span
             className={`inline-flex items-center rounded-full border px-3 py-1 text-[10px] uppercase tracking-[0.18em] ${
-              saldoModo === "real"
+              walletModeState === "real"
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                 : "border-amber-500/16 bg-amber-500/10 text-amber-200"
             }`}
@@ -959,7 +993,7 @@ const saldoDisplay =
         </div>
       </div>
 
-        <div className="hidden md:block rounded-2xl border border-amber-500/14 bg-[rgba(12,30,42,0.56)] px-4 py-3 text-[12px] text-[#D7D0BE]">
+        <div className={`${walletModeState === "unknown" || walletModeState === "loading" ? "block" : "hidden md:block"} rounded-2xl border border-amber-500/14 bg-[rgba(12,30,42,0.56)] px-4 py-3 text-[12px] text-[#D7D0BE]`}>
           <span className="font-semibold text-[#D4AF37]">{homeWalletModeLabel}</span>
           <span className="ml-1">{homeWalletModeDescription}</span>
           {walletPartnerStatusError && (
@@ -1056,7 +1090,13 @@ const saldoDisplay =
         <div className="md:hidden flex items-center justify-between gap-3">
           <div>
             <p className="aurea-edge-label text-[10px] uppercase tracking-[0.12em] text-[#D4AF37]">
-                {isDemoWallet ? "Conta demo" : "Conta conectada"}
+                {walletModeState === "real"
+                  ? "Conta conectada"
+                  : walletModeState === "demo"
+                    ? "Conta demo"
+                    : walletModeState === "loading"
+                      ? "Verificando conta"
+                      : "Modo não confirmado"}
             </p>
             <p className="mt-1 text-[11px] text-[#B8AD95]">
               {mobilePerformanceCopy}
@@ -1078,11 +1118,15 @@ const saldoDisplay =
             {saldoDisplay}
           </p>
           <p className="mt-1 max-w-[320px] text-[10px] leading-snug md:text-[13px] text-[#D7D0BE]">
-            {isPartnerWalletReal
+            {walletModeState === "real"
               ? "Disponível para movimentar via parceiro financeiro homologado."
-              : "Modo demonstração: valores zerados, sem movimentação financeira real."}
+              : walletModeState === "demo"
+                ? "Modo demonstração: valores zerados, sem movimentação financeira real."
+                : walletModeState === "loading"
+                  ? "Verificando o modo da carteira. Movimentações aguardam confirmação."
+                  : "Modo não confirmado: saldo indisponível e movimentações bloqueadas até a confirmação."}
           </p>
-            {!isDemoWallet && saldoUpdatedHHMM && (
+            {balanceTrusted && saldoUpdatedHHMM && (
               <p className="mt-1 text-[10px] md:text-[11px] text-[#B8AD95]">
                 Atualizado às {saldoUpdatedHHMM}
               </p>
@@ -1176,9 +1220,9 @@ const saldoDisplay =
 
                   <div className="mt-4 grid grid-cols-3" style={{ gap: 8 }}>
                     {[
-                      { Icon: Wallet, title: "Guardado", subtitle: formatBRL(patrimonioGuardado), page: "guardado" as ContaInnerPage },
-                      { Icon: TrendingUp, title: "Investido", subtitle: formatBRL(patrimonioInvestido), page: "investido" as ContaInnerPage },
-                      { Icon: Gauge, title: "Espaço", subtitle: formatBRL(limiteCarteira), page: "espaco" as ContaInnerPage },
+                      { Icon: Wallet, title: "Guardado", subtitle: semFonteDisplay, page: "guardado" as ContaInnerPage },
+                      { Icon: TrendingUp, title: "Investido", subtitle: semFonteDisplay, page: "investido" as ContaInnerPage },
+                      { Icon: Gauge, title: "Espaço", subtitle: semFonteDisplay, page: "espaco" as ContaInnerPage },
                     ].map(({ Icon, title, subtitle, page }) => (
                       <button
                         key={title}
@@ -1233,9 +1277,9 @@ const saldoDisplay =
 
                   <div className="mt-4 grid grid-cols-3" style={{ gap: 8 }}>
                     {[
-                      { Icon: ArrowDownCircle, title: "Entradas", subtitle: formatBRL(entradasPrevistas), page: "entradas" as ContaInnerPage },
-                      { Icon: ArrowUpCircle, title: "Saídas", subtitle: formatBRL(saidasPrevistas), page: "saidas" as ContaInnerPage },
-                      { Icon: Clock3, title: "Contas", subtitle: String(contasProximas), page: "contas" as ContaInnerPage },
+                      { Icon: ArrowDownCircle, title: "Entradas", subtitle: entradasMesDisplay, page: "entradas" as ContaInnerPage },
+                      { Icon: ArrowUpCircle, title: "Saídas", subtitle: saidasMesDisplay, page: "saidas" as ContaInnerPage },
+                      { Icon: Clock3, title: "Contas", subtitle: contasProximasDisplay, page: "contas" as ContaInnerPage },
                     ].map(({ Icon, title, subtitle, page }) => (
                       <button
                         key={title}
@@ -1351,15 +1395,19 @@ const saldoDisplay =
                 Projeção final
               </p>
               <p className="mt-1 text-sm font-semibold text-[#f4f8ff]">
-                {forecastPrevisaoFimMes !== null
-                  ? forecastPrevisaoFimMes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-                  : "Carregando..."}
+                {forecastPrevisaoFimMesDisplay}
               </p>
             </div>
           </div>
 
           <p className="mt-3 text-[10px] sm:text-[11px] text-[#D7D0BE]">
-            Leitura baseada no histórico PIX do mês.
+            {isDemoWallet
+              ? "Modo demonstração: valores zerados, sem dados reais."
+              : walletModeState === "unknown"
+                ? "Modo não confirmado: projeção indisponível até a confirmação da carteira."
+                : walletModeState === "loading"
+                  ? "Verificando o modo da carteira antes de projetar."
+                  : "Projeção conservadora: considera o saldo atual e as saídas do mês, sem assumir entradas futuras. Não é garantia de resultado."}
           </p>
         </div>
 
@@ -1376,7 +1424,13 @@ const saldoDisplay =
             </p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-white/60 bg-amber-500/10 px-3 py-1 text-[10px] text-amber-200">
-            Base operacional • leitura protegida
+            {walletModeState === "real"
+              ? "Base operacional • dados do backend"
+              : walletModeState === "demo"
+                ? "Modo demonstração • valores zerados"
+                : walletModeState === "loading"
+                  ? "Verificando modo da conta"
+                  : "Modo não confirmado • dados indisponíveis"}
           </span>
         </div>
 
@@ -1386,7 +1440,7 @@ const saldoDisplay =
               Entradas no mês
             </p>
             <p className="mt-1 text-lg font-semibold text-emerald-300">
-              {formatBRL(entradasMesDisplay)}
+              {entradasMesDisplay}
             </p>
             <p className="mt-1 text-[10px] text-emerald-100/80">
               Entradas confirmadas no período.
@@ -1398,7 +1452,7 @@ const saldoDisplay =
               Saídas no mês
             </p>
             <p className="mt-1 text-lg font-semibold text-red-300">
-              {formatBRL(saidasMesDisplay)}
+              {saidasMesDisplay}
             </p>
             <p className="mt-1 text-[10px] text-red-100/80">
               Saídas efetivas registradas.
@@ -1410,7 +1464,7 @@ const saldoDisplay =
               Resultado do mês
             </p>
             <p className="mt-1 text-lg font-semibold">
-              {formatBRL(resultadoMesDisplay)}{!isDemoWallet && resultadoMes !== null ? ` (${resultadoLabel})` : ""}
+              {resultadoMesDisplay}{!isDemoWallet && resultadoMesReal !== null ? ` (${resultadoLabel})` : ""}
             </p>
             <p className="mt-1 text-[10px] sm:text-[11px] text-[#D7D0BE]">
               Saldo líquido consolidado do período.
@@ -1634,9 +1688,13 @@ const saldoDisplay =
                   Status operacional da conta
                 </p>
                 <p className="mt-1 text-[11px] text-[#B8AD95]">
-                  {isPartnerWalletReal
+                  {walletModeState === "real"
                     ? "Conta conectada ao parceiro financeiro e pronta para operar."
-                    : "Conta em demonstração. Nenhum valor exibido representa saldo financeiro real."}
+                    : walletModeState === "demo"
+                      ? "Conta em demonstração. Nenhum valor exibido representa saldo financeiro real."
+                      : walletModeState === "loading"
+                        ? "Verificando o modo da conta. Nenhuma operação é liberada até a confirmação."
+                        : "Modo não confirmado. Operações financeiras bloqueadas até a confirmação da carteira."}
                 </p>
               </div>
 
@@ -1645,8 +1703,8 @@ const saldoDisplay =
                   Entradas e saídas do mês
                 </p>
                 <p className="mt-1 text-[11px] text-[#B8AD95]">
-                  Entradas: {entradasMes !== null ? formatBRL(entradasMes) : "R$ 0,00"} •
-                  Saídas: {saidasMes !== null ? formatBRL(saidasMes) : "R$ 0,00"}
+                  Entradas: {entradasMesDisplay} •
+                  Saídas: {saidasMesDisplay}
                 </p>
               </div>
 
@@ -1743,33 +1801,35 @@ const saldoDisplay =
           <div className="mt-4 space-y-2.5 text-[11px]">
             <div className="flex items-center justify-between rounded-xl border border-amber-500/8 bg-[rgba(12,30,42,0.54)] px-3 py-3">
               <span className="text-[#D7D0BE]">Status da conta</span>
-              <span className={`font-medium ${saldoModo === "real" ? "text-emerald-300" : "text-amber-200"}`}>
-                {isPartnerWalletReal ? "Parceiro real" : "Demonstração"}
+              <span className={`font-medium ${walletModeState === "real" ? "text-emerald-300" : "text-amber-200"}`}>
+                {walletModeState === "real"
+                  ? "Parceiro real"
+                  : walletModeState === "demo"
+                  ? "Demonstração"
+                  : walletModeState === "loading"
+                  ? CARREGANDO
+                  : "Não confirmado"}
               </span>
             </div>
 
             <div className="flex items-center justify-between rounded-xl border border-amber-500/8 bg-[rgba(12,30,42,0.46)] px-3 py-3">
               <span className="text-[#D7D0BE]">Resultado do mês</span>
-              <span className={`font-medium ${resultadoMes !== null ? resultadoClass : "text-[#f4f8ff]"}`}>
-                {resultadoMes !== null ? formatBRL(resultadoMes) : "R$ 0,00"}
+              <span className={`font-medium ${resultadoMesReal !== null ? resultadoClass : "text-[#f4f8ff]"}`}>
+                {resultadoMesDisplay}
               </span>
             </div>
 
             <div className="flex items-center justify-between rounded-xl border border-amber-500/8 bg-[rgba(12,30,42,0.46)] px-3 py-3">
               <span className="text-[#D7D0BE]">Projeção final</span>
               <span className="font-medium text-[#f4f8ff]">
-                {forecastPrevisaoFimMes !== null ? formatBRL(forecastPrevisaoFimMes) : "Carregando..."}
+                {forecastPrevisaoFimMesDisplay}
               </span>
             </div>
 
             <div className="flex items-center justify-between rounded-xl border border-amber-500/8 bg-[rgba(12,30,42,0.46)] px-3 py-3">
               <span className="text-[#D7D0BE]">Leitura IA 3.0</span>
               <span className="font-semibold text-[#D4AF37]">
-                {forecastNivel === "critico" && "Crítico"}
-                {forecastNivel === "atencao" && "Atenção"}
-                {forecastNivel === "observacao" && "Observação"}
-                {forecastNivel === "ok" && "Tranquilo"}
-                {!forecastNivel && "Em análise"}
+                {forecastNivelDisplayLabel}
               </span>
             </div>
           </div>

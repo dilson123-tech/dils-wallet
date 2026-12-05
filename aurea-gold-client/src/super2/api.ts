@@ -17,12 +17,46 @@ export type PixDailyRaw = PixDayPoint;
 export type PixHistoryDay = PixDayPoint;
 
 // Payload de saldo + últimos 7 dias
+// Contrato real do backend (GET /api/v1/pix/balance): o saldo chega em `saldo`.
+// `saldo_atual` permanece opcional apenas por compatibilidade com payloads antigos.
+// Campos podem faltar: quem consome deve normalizar com finiteOrNull().
 export type PixBalancePayload = {
-  saldo_atual: number;
-  entradas_mes: number;
-  saidas_mes: number;
+  saldo?: number | null;
+  saldo_atual?: number | null;
+  source?: string;
+  entradas_mes?: number | null;
+  saidas_mes?: number | null;
   ultimos_7d: PixDayPoint[];
 };
+
+// Níveis de risco aceitos do backend (GET /api/v1/pix/forecast).
+export type PixRiskLevel = "ok" | "atencao" | "alerta" | "critico" | "indisponivel";
+
+// Contrato de GET /api/v1/pix/forecast. A previsão é conservadora:
+// saldo atual menos o ritmo de saídas do mês, sem considerar entradas futuras.
+// Com nivel_risco "indisponivel", previsao_fim_mes NÃO é uma projeção válida.
+export type PixForecastPayload = {
+  saldo_atual?: number | null;
+  entradas_mes?: number | null;
+  saidas_mes?: number | null;
+  previsao_fim_mes?: number | null;
+  nivel_risco?: string | null;
+  analise?: string | null;
+  recomendacoes?: string[] | null;
+};
+
+// Retorna o número apenas se for finito; qualquer outra coisa vira null
+// (null significa "sem fonte confiável", nunca zero).
+export function finiteOrNull(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+// Nível desconhecido ou ausente vira null (tratado como indisponível pela UI).
+export function normalizeRiskLevel(v: unknown): PixRiskLevel | null {
+  return v === "ok" || v === "atencao" || v === "alerta" || v === "critico" || v === "indisponivel"
+    ? v
+    : null;
+}
 
 // Histórico transacional (alinhado com o backend)
 export type PixHistoryItem = {
@@ -424,6 +458,11 @@ export function fetchWalletPixSandboxAuditHistory(
 // 🔹 usado pelo painel Super2 (gráfico + saldos)
 export function fetchPixBalance(): Promise<PixBalancePayload> {
   return apiGet<PixBalancePayload>("/api/v1/pix/balance?days=7");
+}
+
+// 🔹 previsão conservadora de fim de mês (não considera entradas futuras)
+export function fetchPixForecast(): Promise<PixForecastPayload> {
+  return apiGet<PixForecastPayload>("/api/v1/pix/forecast");
 }
 
 // 🔹 histórico de PIX (já padronizado no backend)

@@ -4,6 +4,8 @@ from app.core.rate_limit import limiter
 from datetime import datetime, date, timedelta
 import calendar
 from decimal import Decimal
+from datetime import timezone
+from zoneinfo import ZoneInfo
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 from fastapi import Request, APIRouter, Depends, Request
@@ -14,6 +16,10 @@ from app.models.pix_transaction import PixTransaction
 from app.models import User
 from app.utils.authz import require_customer
 from app.utils.authz import require_customer
+from app.utils.money import to_money
+
+# Calendário financeiro oficial: mês civil em America/Sao_Paulo.
+FINANCIAL_TZ = ZoneInfo("America/Sao_Paulo")
 
 
 
@@ -63,6 +69,97 @@ def _ultimos_7d_from_ledger(db: Session, user_id: int) -> list:
         item["saldo_dia"] = item["entradas"] - item["saidas"]
     return ultimos_7d
 
+
+def _agora_utc() -> datetime:
+    """Instante atual em UTC (aware). Valor naive é tratado como UTC."""
+    agora = datetime.utcnow()
+    if agora.tzinfo is None:
+        agora = agora.replace(tzinfo=timezone.utc)
+    return agora.astimezone(timezone.utc)
+
+
+def _janela_mes_financeiro(agora_utc: datetime) -> dict:
+    """
+    Mês civil corrente em America/Sao_Paulo, com limites convertidos para UTC.
+
+    Janela semiaberta: [inicio_utc, fim_utc). Os agregados mensais são
+    limitados também por corte_utc (o próprio "agora"): registros com data
+    futura dentro do mês não entram no mês corrente.
+    """
+    local = agora_utc.astimezone(FINANCIAL_TZ)
+    inicio_local = datetime(local.year, local.month, 1, tzinfo=FINANCIAL_TZ)
+    if local.month == 12:
+        fim_local = datetime(local.year + 1, 1, 1, tzinfo=FINANCIAL_TZ)
+    else:
+        fim_local = datetime(local.year, local.month + 1, 1, tzinfo=FINANCIAL_TZ)
+    return {
+        "inicio_utc": inicio_local.astimezone(timezone.utc),
+        "fim_utc": fim_local.astimezone(timezone.utc),
+        "corte_utc": agora_utc.astimezone(timezone.utc),
+        "dia_atual": local.day,
+        "dias_mes": calendar.monthrange(local.year, local.month)[1],
+    }
+
+
+def _agregados_ledger(db: Session, user_id: int, janela: dict) -> dict:
+    """
+    Agregados oficiais do PixLedger via SQL (sem carregar o histórico):
+    saldo acumulado, entradas/saídas da janela mensal e contagens.
+    Valores monetários em Decimal (to_money).
+    """
+    from app.models.pix_ledger import PixLedger
+    from sqlalchemy import and_, case, func
+
+    no_mes = and_(
+        PixLedger.created_at >= janela["inicio_utc"],
+        PixLedger.created_at < janela["fim_utc"],
+        PixLedger.created_at <= janela["corte_utc"],
+    )
+    row = (
+        db.query(
+            func.count(PixLedger.id),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (PixLedger.kind == "credit", PixLedger.amount),
+                        else_=-PixLedger.amount,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (and_(PixLedger.kind == "credit", no_mes), PixLedger.amount),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (and_(PixLedger.kind == "debit", no_mes), PixLedger.amount),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.count(case((no_mes, PixLedger.id))),
+        )
+        .filter(PixLedger.user_id == user_id)
+        .one()
+    )
+    total_registros, saldo, entradas_mes, saidas_mes, registros_mes = row
+    return {
+        "total_registros": int(total_registros or 0),
+        "registros_mes": int(registros_mes or 0),
+        "saldo": to_money(saldo or 0),
+        "entradas_mes": to_money(entradas_mes or 0),
+        "saidas_mes": to_money(saidas_mes or 0),
+    }
+
+
 router = APIRouter(prefix="/api/v1/pix", tags=["pix"])
 
 @router.get("/balance")
@@ -71,32 +168,15 @@ def get_balance(
     current_user = Depends(require_customer),
 ):
     try:
-        from app.models.pix_ledger import PixLedger
-        from sqlalchemy import func, case
-        from decimal import Decimal
-
-        result = (
-            db.query(
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (PixLedger.kind == "credit", PixLedger.amount),
-                            else_=-PixLedger.amount,
-                        )
-                    ),
-                    0,
-                )
-            )
-            .filter(PixLedger.user_id == current_user.id)
-            .scalar()
-        )
-
-        saldo = float(Decimal(result or 0))
+        janela = _janela_mes_financeiro(_agora_utc())
+        agregados = _agregados_ledger(db, current_user.id, janela)
 
         return {
-            "saldo": saldo,
+            "saldo": float(agregados["saldo"]),
             "source": "real",
             "ultimos_7d": _ultimos_7d_from_ledger(db, current_user.id),
+            "entradas_mes": float(agregados["entradas_mes"]),
+            "saidas_mes": float(agregados["saidas_mes"]),
         }
 
     except Exception as exc:
@@ -207,8 +287,16 @@ def get_forecast(
     current_user = Depends(require_customer),
 ):
     """
-    Faz uma projeção simples do saldo até o fim do mês com base nas
-    entradas e saídas PIX do usuário.
+    Projeção conservadora do saldo até o fim do mês (calendário
+    America/Sao_Paulo), a partir do PixLedger (fonte oficial).
+
+    - saldo_atual: saldo acumulado oficial do ledger;
+    - entradas_mes / saidas_mes: créditos / débitos do mês corrente;
+    - previsao_fim_mes = saldo_atual - (saidas_mes / dia_atual) * dias_restantes,
+      com dias_restantes = dias_mes - dia_atual. Não presume entradas futuras.
+
+    Sem histórico no ledger, ou sem movimentação no mês corrente, não há base
+    para projetar: nivel_risco = "indisponivel" (com análise específica).
 
     Retorna:
     {
@@ -216,54 +304,81 @@ def get_forecast(
       "entradas_mes": number,
       "saidas_mes": number,
       "previsao_fim_mes": number,
-      "nivel_risco": "ok" | "atencao" | "alerta" | "critico",
+      "nivel_risco": "ok" | "atencao" | "alerta" | "critico" | "indisponivel",
       "analise": str,
       "recomendacoes": [str, ...]
     }
     """
     try:
-        from app.models.pix_ledger import PixLedger
-        rows = (
-            db.query(PixLedger)
-            .filter(PixLedger.user_id == current_user.id)
-            .all()
+        janela = _janela_mes_financeiro(_agora_utc())
+        agregados = _agregados_ledger(db, current_user.id, janela)
+
+        saldo_atual = agregados["saldo"]
+        entradas = agregados["entradas_mes"]
+        saidas = agregados["saidas_mes"]
+
+        if agregados["total_registros"] == 0:
+            payload = {
+                "saldo_atual": saldo_atual,
+                "entradas_mes": entradas,
+                "saidas_mes": saidas,
+                "previsao_fim_mes": saldo_atual,
+                "nivel_risco": "indisponivel",
+                "analise": (
+                    "Ainda não há histórico de movimentações PIX suficiente "
+                    "para projetar o saldo até o fim do mês."
+                ),
+                "recomendacoes": [
+                    "Assim que houver entradas e saídas PIX, a projeção conservadora será exibida aqui.",
+                    "Acompanhe seu saldo pelo painel PIX.",
+                ],
+            }
+            return JSONResponse(
+                content=jsonable_encoder(payload, custom_encoder={Decimal: float})
+            )
+
+        if agregados["registros_mes"] == 0:
+            payload = {
+                "saldo_atual": saldo_atual,
+                "entradas_mes": entradas,
+                "saidas_mes": saidas,
+                "previsao_fim_mes": saldo_atual,
+                "nivel_risco": "indisponivel",
+                "analise": (
+                    "Não há movimentações PIX no mês corrente, então ainda não "
+                    "existe ritmo de gastos para uma projeção conservadora. "
+                    "A ausência de movimentação não indica estabilidade financeira."
+                ),
+                "recomendacoes": [
+                    "A projeção será calculada após as primeiras movimentações PIX do mês.",
+                    "Acompanhe seu saldo atual pelo painel PIX.",
+                ],
+            }
+            return JSONResponse(
+                content=jsonable_encoder(payload, custom_encoder={Decimal: float})
+            )
+
+        # Calendário financeiro (America/Sao_Paulo)
+        dia_atual = max(janela["dia_atual"], 1)
+        dias_mes = janela["dias_mes"]
+        dias_restantes = max(dias_mes - dia_atual, 0)
+
+        # Projeção conservadora: só saídas futuras, nenhuma entrada presumida
+        media_saidas_dia = saidas / Decimal(dia_atual)
+        previsao_fim_mes = to_money(
+            saldo_atual - media_saidas_dia * Decimal(dias_restantes)
         )
 
-        entradas = 0.0
-        saidas = 0.0
-        for t in rows:
-            valor = float(t.amount)
-            if t.kind == "credit":
-                entradas += valor
-            else:
-                saidas += valor
-
-        saldo_atual = entradas - saidas
-
-        # Dados de calendário (mês atual, UTC)
-        agora = datetime.utcnow()
-        dia_atual = max(agora.day, 1)
-        dias_mes = calendar.monthrange(agora.year, agora.month)[1]
-
-        # Média diária de saídas e projeção até o fim do mês
-        if dia_atual > 0:
-            media_saidas_dia = saidas / dia_atual
-        else:
-            media_saidas_dia = 0.0
-
-        previsao_saidas_total = media_saidas_dia * dias_mes
-        previsao_fim_mes = entradas - previsao_saidas_total
-
-        # Classificação de risco simples
+        # Classificação de risco (limiares preservados)
         if previsao_fim_mes >= 0:
-            # Se ainda sobra pelo menos 20% das entradas, ok
-            if entradas > 0 and previsao_fim_mes >= 0.2 * entradas:
+            # Se ainda sobra pelo menos 20% das entradas do mês, ok
+            if entradas > 0 and previsao_fim_mes >= Decimal("0.2") * entradas:
                 nivel_risco = "ok"
             else:
                 nivel_risco = "atencao"
         else:
             # Negativo: olhar o tamanho do buraco
-            if previsao_fim_mes >= -200:
+            if previsao_fim_mes >= Decimal("-200"):
                 nivel_risco = "alerta"
             else:
                 nivel_risco = "critico"
@@ -271,9 +386,9 @@ def get_forecast(
         # Análise textual
         if nivel_risco == "ok":
             analise = (
-                "Com base no ritmo atual de entradas e saídas, "
-                "sua projeção até o fim do mês está saudável. "
-                "Você está gastando abaixo do que entra via PIX."
+                "Projeção conservadora (sem considerar novas entradas): "
+                "mantido o ritmo atual de saídas do mês, "
+                "seu saldo projetado até o fim do mês está saudável."
             )
             recomendacoes = [
                 "Continue acompanhando entradas e saídas pelo painel Super2.",
@@ -282,9 +397,9 @@ def get_forecast(
             ]
         elif nivel_risco == "atencao":
             analise = (
-                "Sua projeção até o fim do mês ainda fecha no positivo, "
-                "mas bem apertado. O ritmo de gastos está perto do limite "
-                "do que está entrando."
+                "Projeção conservadora (sem considerar novas entradas): "
+                "seu saldo até o fim do mês ainda fecha no positivo, "
+                "mas com pouca folga em relação ao ritmo atual de saídas."
             )
             recomendacoes = [
                 "Evite gastos não essenciais nos próximos dias.",
@@ -293,7 +408,8 @@ def get_forecast(
             ]
         elif nivel_risco == "alerta":
             analise = (
-                "Se o ritmo de saídas continuar igual, há risco de fechar o mês "
+                "Projeção conservadora (sem considerar novas entradas): "
+                "se o ritmo de saídas continuar igual, há risco de fechar o mês "
                 "no vermelho ou muito próximo de zero. É um cenário de alerta."
             )
             recomendacoes = [
@@ -303,7 +419,8 @@ def get_forecast(
             ]
         else:  # critico
             analise = (
-                "Pelo ritmo atual, a projeção indica que você pode terminar o mês "
+                "Projeção conservadora (sem considerar novas entradas): "
+                "pelo ritmo atual de saídas, você pode terminar o mês "
                 "no negativo de forma mais pesada. É um cenário crítico."
             )
             recomendacoes = [
