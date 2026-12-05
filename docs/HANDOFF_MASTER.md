@@ -2727,8 +2727,10 @@ Workflows complementares, todos no commit
 - notify-on-failure: 47473822709 — SKIPPED.
 - Fail Fast: 47473808202 — SKIPPED.
 
-Consolidado: oito workflows bem-sucedidos,
-dois ignorados, zero falhas.
+Consolidado dos dez runs enumerados nesta
+seção: oito workflows bem-sucedidos, dois
+ignorados, zero falhas. Esta contagem não
+abrange todos os runs associados ao SHA.
 
 AG-12.5.6 oficialmente concluída tecnicamente
 no GitHub.
